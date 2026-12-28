@@ -52,11 +52,12 @@ public class NycSegwitRevealTest {
     }
 
     @Test
-    public void atActivationSegwitRevealed() throws Exception {
+    public void oldFixedHeightDoesNotRevealSegwit() throws Exception {
         WalletPocketHD p = nycPocket();
         p.setLastBlockSeenHeight(13_500_000);
         Set<String> a = addrs(p);
-        assertTrue("bech32 revealed at activation", a.stream().anyMatch(x -> x.startsWith("nyc1")));
+        assertTrue("must still emit legacy addresses", a.stream().anyMatch(x -> x.startsWith("R")));
+        assertTrue("no bech32 until miners enforce SegWit", a.stream().noneMatch(x -> x.startsWith("nyc1")));
     }
 
     @Test
