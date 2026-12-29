@@ -1,0 +1,4 @@
+module CSecp256k1 {
+    header "secp256k1.h"
+    export *
+}

@@ -1,0 +1,8 @@
+.build/
+build/
+xcuserdata/
+*.xcresult
+*.log
+raw/
+screenshots/
+__pycache__/

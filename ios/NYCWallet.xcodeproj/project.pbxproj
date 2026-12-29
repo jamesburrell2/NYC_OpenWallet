@@ -1,0 +1,310 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		4E5943000000000000000001 /* NYCWalletKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4E5943000000000000000002 /* NYCWalletKit */; };
+		4E5943000000000000000003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E5943000000000000000004 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E5943000000000000000005;
+			remoteInfo = NYCWallet;
+		};
+		4E5943000000000000000006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4E5943000000000000000005 /* NYCWallet */;
+			targetProxy = 4E5943000000000000000003 /* PBXContainerItemProxy */;
+		};
+		4E5943000000000000000007 /* NYCWallet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NYCWallet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E5943000000000000000008 /* NYCWalletUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NYCWalletUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E5943000000000000000009 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Config/Info.plist; sourceTree = "<group>"; };
+		4E594300000000000000000A /* NYCWallet */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NYCWallet; sourceTree = "<group>"; };
+		4E594300000000000000000B /* NYCWalletUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NYCWalletUITests; sourceTree = "<group>"; };
+		4E594300000000000000000C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4E5943000000000000000007 /* NYCWallet.app */,
+				4E5943000000000000000008 /* NYCWalletUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E594300000000000000000D = {
+			isa = PBXGroup;
+			children = (
+				4E594300000000000000000A /* NYCWallet */,
+				4E594300000000000000000B /* NYCWalletUITests */,
+				4E5943000000000000000009 /* Info.plist */,
+				4E594300000000000000000C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4E594300000000000000000E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E594300000000000000000F /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E5943000000000000000001 /* NYCWalletKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E5943000000000000000010 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E5943000000000000000011 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E5943000000000000000012 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E5943000000000000000013 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E5943000000000000000005 /* NYCWallet */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E5943000000000000000014;
+			buildPhases = (
+				4E594300000000000000000E /* Sources */,
+				4E594300000000000000000F /* Frameworks */,
+				4E5943000000000000000010 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4E594300000000000000000A /* NYCWallet */,
+			);
+			name = NYCWallet;
+			packageProductDependencies = (
+				4E5943000000000000000002 /* NYCWalletKit */,
+			);
+			productName = NYCWallet;
+			productReference = 4E5943000000000000000007 /* NYCWallet.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4E5943000000000000000015 /* NYCWalletUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E5943000000000000000016;
+			buildPhases = (
+				4E5943000000000000000011 /* Sources */,
+				4E5943000000000000000012 /* Frameworks */,
+				4E5943000000000000000013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4E5943000000000000000006 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4E594300000000000000000B /* NYCWalletUITests */,
+			);
+			name = NYCWalletUITests;
+			packageProductDependencies = (
+			);
+			productName = NYCWalletUITests;
+			productReference = 4E5943000000000000000008 /* NYCWalletUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		4E5943000000000000000004 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					4E5943000000000000000015 = {
+						TestTargetID = 4E5943000000000000000005;
+					};
+				};
+			};
+			buildConfigurationList = 4E5943000000000000000017;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 4E594300000000000000000D;
+			packageReferences = (
+				4E5943000000000000000018 /* XCLocalSwiftPackageReference "NYCWalletKit" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4E594300000000000000000C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4E5943000000000000000005 /* NYCWallet */,
+				4E5943000000000000000015 /* NYCWalletUITests */,
+			);
+		};
+		4E5943000000000000000019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 2.1.2;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		4E594300000000000000001A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 2.1.2;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		4E594300000000000000001B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Wallet";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera reads payment QR codes.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID protects your recovery phrase and your payments.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = nyc.paywith.wallet;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		4E594300000000000000001C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "NYC Wallet";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_NSCameraUsageDescription = "The camera reads payment QR codes.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID protects your recovery phrase and your payments.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = nyc.paywith.wallet;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		4E594300000000000000001D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = nyc.paywith.wallet.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = NYCWallet;
+			};
+			name = Debug;
+		};
+		4E594300000000000000001E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = nyc.paywith.wallet.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = NYCWallet;
+			};
+			name = Release;
+		};
+		4E5943000000000000000017 /* Configurations for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E5943000000000000000019 /* Debug */,
+				4E594300000000000000001A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E5943000000000000000014 /* Configurations for NYCWallet */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E594300000000000000001B /* Debug */,
+				4E594300000000000000001C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E5943000000000000000016 /* Configurations for NYCWalletUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E594300000000000000001D /* Debug */,
+				4E594300000000000000001E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E5943000000000000000018 /* XCLocalSwiftPackageReference "NYCWalletKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = NYCWalletKit;
+		};
+		4E5943000000000000000002 /* NYCWalletKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NYCWalletKit;
+		};
+	};
+	rootObject = 4E5943000000000000000004 /* Project object */;
+}

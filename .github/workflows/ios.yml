@@ -1,0 +1,91 @@
+name: iOS wallet
+
+on:
+  push:
+    branches: [feature/nyc-coin-integration, 'claude/**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: ios
+    shell: bash
+
+jobs:
+  engine:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the wallet engine
+        working-directory: ios/NYCWalletKit
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee test.log || { grep -E "error:" test.log | head -9 | sed 's/^/::error::/'; exit 1; }
+      - name: Check the public server (read only)
+        working-directory: ios/NYCWalletKit
+        # The server being down must not block a change to the app.
+        continue-on-error: true
+        env:
+          NYC_LIVE: 1
+        run: |
+          set -o pipefail
+          export NYC_LIVE_IP="$(dig +short electrum.paywith.nyc A | tail -1)"
+          if swift test --filter LiveServerTests 2>&1 | tee live.log; then
+            echo "::notice::Live server check passed"
+          else
+            grep -E "error:" live.log | head -5 | sed 's/^/::warning::/'; exit 1
+          fi
+
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -project NYCWallet.xcodeproj -scheme NYCWallet -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log \
+            | grep -E "error:|warning:|BUILD" || true
+          if ! grep -q "BUILD SUCCEEDED" build.log; then
+            grep -E "error:" build.log | sort -u | head -9 | sed 's/^/::error::/'; exit 1
+          fi
+      - name: Run it in the simulator
+        run: |
+          set -o pipefail
+          phone="$(xcrun simctl list devices available | grep -oE 'iPhone 1[0-9]( Pro)? \([0-9A-F-]{36}\)' | tail -1 | grep -oE '[0-9A-F-]{36}')"
+          xcodebuild test -project NYCWallet.xcodeproj -scheme NYCWallet -destination "id=$phone" \
+            -derivedDataPath build -resultBundlePath result.xcresult 2>&1 | tee test.log | grep -E "error:|Test Case|NOTE|TEST" || true
+          grep -E "NOTE:" test.log | sort -u | head -3 | sed 's/^/::warning::/' || true
+          if ! grep -q "TEST SUCCEEDED" test.log; then
+            grep -E "error:" test.log | sort -u | head -9 | sed 's/^/::error::/'; exit 1
+          fi
+      - name: Collect the screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          xcrun xcresulttool export attachments --path result.xcresult --output-path raw || exit 0
+          python3 - <<'PY'
+          import json, shutil
+          for test in json.load(open("raw/manifest.json")):
+              for item in test["attachments"]:
+                  name = item["suggestedHumanReadableName"]
+                  if name[:1].isdigit():
+                      shutil.copy("raw/" + item["exportedFileName"], "screenshots/" + name.split("_")[0] + ".png")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: ios/screenshots
+          if-no-files-found: ignore
