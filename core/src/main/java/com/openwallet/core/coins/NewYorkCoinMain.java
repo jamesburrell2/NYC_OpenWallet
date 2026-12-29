@@ -34,7 +34,11 @@ public class NewYorkCoinMain extends BitFamily {
                 AddressType.LEGACY,
                 AddressType.COMPATIBLE,
                 AddressType.NATIVE_SEGWIT));
-        segwitActivationHeight = 13_500_000;   // buried SegWit activation on NYC mainnet
+        // NYC Core v2.1.2 replaced the fixed SegWit height (13,500,000) with activation by miner
+        // readiness, so the height is unknown until 95% of blocks signal. Until miners enforce
+        // SegWit, anyone can spend coins sent to a SegWit address, so stay legacy-only. Once the
+        // node reports softforks.csv_segwit as "locked_in", set the height it activates at here.
+        segwitActivationHeight = SEGWIT_NOT_SCHEDULED;
     }
 
     private static NewYorkCoinMain instance = new NewYorkCoinMain();

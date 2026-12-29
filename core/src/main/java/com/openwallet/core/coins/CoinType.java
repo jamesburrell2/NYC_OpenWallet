@@ -54,6 +54,9 @@ abstract public class CoinType extends NetworkParameters implements ValueType, S
     protected String bech32Hrp = null;
     /** Block height at which SegWit activates on this coin's network.
      *  0 means already active (the default for coins that shipped with SegWit). */
+    /** Value of {@link #segwitActivationHeight} for a coin whose SegWit activation has no known height yet. */
+    public static final int SEGWIT_NOT_SCHEDULED = Integer.MAX_VALUE;
+
     protected int segwitActivationHeight = 0;
 
     private transient MonetaryFormat friendlyFormat;
@@ -134,12 +137,14 @@ abstract public class CoinType extends NetworkParameters implements ValueType, S
 
     public String getBech32Hrp() { return bech32Hrp; }
 
-    /** Block height at which SegWit activates; 0 means already active. */
+    /** Block height at which SegWit activates; 0 means already active,
+     *  {@link #SEGWIT_NOT_SCHEDULED} that no height is known (legacy-only at every height). */
     public int getSegwitActivationHeight() { return segwitActivationHeight; }
 
     /** True if SegWit is active at the given (wallet-synced) block height.
      *  A negative/unknown height fails closed (legacy-only). */
     public boolean isSegwitActivatedAt(int height) {
+        if (segwitActivationHeight == SEGWIT_NOT_SCHEDULED) return false;
         return segwitActivationHeight <= 0 || (height >= 0 && height >= segwitActivationHeight);
     }
 
