@@ -15,7 +15,7 @@ android {
         applicationId "com.newyorkcoin.openwallet"
         minSdk 27
         targetSdk 34
-        versionCode 66
+        versionCode 67
         versionName "v2.1.2"
         ndk {
             // ZipherX (ZCL) ships native libs only for these ABIs; the Zcash SDK also

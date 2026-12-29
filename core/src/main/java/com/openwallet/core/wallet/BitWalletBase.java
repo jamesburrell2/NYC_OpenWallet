@@ -191,6 +191,9 @@ abstract public class BitWalletBase extends TransactionWatcherWallet implements 
     }
 
     private void checkAddress(AbstractAddress destination) throws WalletAccountException {
+        if (!type.isDestinationSafeAt(destination, getLastBlockSeenHeight())) {
+            throw new WalletAccountException("SegWit is not active yet on " + type.getName());
+        }
         if (!(destination instanceof BitAddress)) {
             throw new WalletAccountException("Incompatible address" +
                     destination.getClass().getName() + ", expected " + BitAddress.class.getName());

@@ -6,6 +6,9 @@ import android.text.format.DateUtils;
 
 import com.openwallet.core.coins.CoinType;
 import com.openwallet.core.coins.Value;
+import com.openwallet.core.network.CoinAddress;
+import com.openwallet.stratumj.CertificatePinStore;
+import com.openwallet.stratumj.ServerAddress;
 import com.openwallet.wallet.util.WalletUtils;
 import com.google.common.collect.ImmutableMap;
 
@@ -64,6 +67,9 @@ public class Configuration {
     private static final String PREFS_KEY_NYC_ELECTRUM_SERVER = "nyc_electrum_server";
     /** Coin type IDs for EVM/Solana/Cardano/Chia accounts that are not stored in the wallet protobuf. */
     private static final String PREFS_KEY_ENABLED_HD_COINS = "enabled_hd_coin_ids";
+
+    /** Prefix of the remembered certificate of an Electrum server, followed by host:port. */
+    private static final String PREFS_PREFIX_SERVER_CERTIFICATE = "server_certificate_";
 
     public static final String PREFS_KEY_DARK_MODE = "dark_mode";
     public static final String PREFS_KEY_HIDE_BALANCES = "hide_balances";
@@ -302,8 +308,33 @@ public class Configuration {
             editor.remove("coin_server_" + type.getId());
         } else {
             editor.putString("coin_server_" + type.getId(), hostPort);
+            editor.remove(PREFS_PREFIX_SERVER_CERTIFICATE + hostPort.replaceAll(":(true|false)$", ""));
+        }
+        // Saving the server settings is how a user accepts that a self-signed server legitimately
+        // changed its certificate, so forget the remembered ones for this coin.
+        for (CoinAddress coinAddress : Constants.DEFAULT_COINS_SERVERS) {
+            if (!coinAddress.getType().equals(type)) continue;
+            for (ServerAddress server : coinAddress.getAddresses()) {
+                editor.remove(PREFS_PREFIX_SERVER_CERTIFICATE
+                        + server.getHost() + ":" + server.getPort());
+            }
         }
         editor.apply();
+    }
+
+    /** Persistent memory of the certificates that self-signed Electrum servers presented. */
+    public CertificatePinStore getCertificatePinStore() {
+        return new CertificatePinStore() {
+            @Override
+            public String get(String hostPort) {
+                return prefs.getString(PREFS_PREFIX_SERVER_CERTIFICATE + hostPort, null);
+            }
+
+            @Override
+            public void put(String hostPort, String value) {
+                prefs.edit().putString(PREFS_PREFIX_SERVER_CERTIFICATE + hostPort, value).apply();
+            }
+        };
     }
 
     /**

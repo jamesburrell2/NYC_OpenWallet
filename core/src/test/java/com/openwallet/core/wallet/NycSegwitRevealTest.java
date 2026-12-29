@@ -83,4 +83,34 @@ public class NycSegwitRevealTest {
         assertTrue("used key's segwit address must remain watched",
                 addrs(p).contains(segwit0));
     }
+
+    @Test
+    public void refusesToSendToSegwitAddressUntilActive() throws Exception {
+        WalletPocketHD p = nycPocket();
+        p.setLastBlockSeenHeight(20_000_000);
+        AbstractAddress segwit = nyc.newAddress(
+                com.openwallet.core.util.Bech32.encode("nyc", 0, new byte[20]));
+        assertFalse(nyc.isDestinationSafeAt(segwit, 20_000_000));
+        try {
+            p.getSendToRequest(segwit, nyc.value("1"));
+            fail("must refuse to pay a nyc1 address");
+        } catch (WalletAccount.WalletAccountException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("SegWit is not active"));
+        }
+        try {
+            p.getEmptyWalletRequest(segwit);
+            fail("must refuse to empty the wallet to a nyc1 address");
+        } catch (WalletAccount.WalletAccountException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("SegWit is not active"));
+        }
+    }
+
+    @Test
+    public void legacyAndOtherCoinsDestinationsStayAllowed() throws Exception {
+        WalletPocketHD p = nycPocket();
+        assertNotNull(p.getSendToRequest(p.getReceiveAddress(), nyc.value("1")));
+        CoinType btc = com.openwallet.core.coins.BitcoinMain.get();
+        assertTrue(btc.isDestinationSafeAt(btc.newAddress(
+                com.openwallet.core.util.Bech32.encode("bc", 0, new byte[20])), -1));
+    }
 }

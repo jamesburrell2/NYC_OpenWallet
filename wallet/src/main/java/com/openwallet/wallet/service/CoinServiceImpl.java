@@ -245,6 +245,23 @@ public class CoinServiceImpl extends Service implements CoinService {
         }
     };
 
+    /**
+     * A server the user typed in may use a self-signed certificate, unless it is one of the
+     * built-in servers that has a certificate from a certificate authority.
+     */
+    private static ServerAddress customServer(String host, int port, boolean useTls) {
+        if (!useTls) return new ServerAddress(host, port, false);
+        for (CoinAddress coinAddress : Constants.DEFAULT_COINS_SERVERS) {
+            for (ServerAddress builtIn : coinAddress.getAddresses()) {
+                if (builtIn.isUseTls() && !builtIn.isSelfSignedAllowed()
+                        && builtIn.getHost().equalsIgnoreCase(host)) {
+                    return new ServerAddress(host, port, true);
+                }
+            }
+        }
+        return ServerAddress.allowingSelfSigned(host, port);
+    }
+
     private ServerClients getServerClients(Wallet wallet) {
         ServerClients newClients = new ServerClients(Constants.DEFAULT_COINS_SERVERS, connHelper);
         if (application.getTxCachePath() != null) {
@@ -274,11 +291,8 @@ public class CoinServiceImpl extends Service implements CoinService {
                     String host = serverStr.substring(0, lastColon);
                     int port = Integer.parseInt(serverStr.substring(lastColon + 1));
                     boolean useTls = explicitTls != null ? explicitTls : (port == 50002 || port == 60002);
-                    newClients.addCoinAddress(new CoinAddress(
-                        type,
-                        new ServerAddress(host, port, useTls),
-                        new ServerAddress(host, port, useTls)
-                    ));
+                    ServerAddress server = customServer(host, port, useTls);
+                    newClients.addCoinAddress(new CoinAddress(type, server, server));
                 }
             }
         }
