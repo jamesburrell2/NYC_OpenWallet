@@ -2,7 +2,7 @@
 
 A NewYorkCoin-only wallet, written in Swift. It keeps its keys on the phone and talks to an Electrum
 server (`electrum.paywith.nyc:50002` unless you change it). It works with the network as NewYorkCoin
-Core v2.1.1 and older nodes run it today.
+Core v2.1.2 and older nodes run it today.
 
 This is new code and shares none with the Android app, whose wallet module has a non-commercial
 license. Everything in this folder is MIT licensed.
