@@ -168,11 +168,12 @@ struct ActivityDetailView: View {
                 }
                 if !item.recipients.isEmpty {
                     Section("To") {
-                        ForEach(item.recipients, id: \.self) { Text($0).font(.callout.monospaced()).textSelection(.enabled) }
+                        ForEach(item.recipients, id: \.self) { CodeText($0) }
                     }
                 }
                 Section("Transaction ID") {
-                    Text(txid).font(.callout.monospaced()).textSelection(.enabled)
+                    CodeText(txid)
+                    Button("Copy") { UIPasteboard.general.string = txid }
                     Link("See it on the explorer", destination: URL(string: "https://explorer.paywith.nyc/tx/\(txid)")!)
                 }
             }

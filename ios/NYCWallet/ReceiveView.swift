@@ -19,8 +19,8 @@ struct ReceiveView: View {
                             .padding(16)
                             .background(.white, in: RoundedRectangle(cornerRadius: 16))
                             .accessibilityLabel("QR code for your address")
-                        Text(address.string).font(.callout.monospaced()).multilineTextAlignment(.center)
-                            .textSelection(.enabled).accessibilityIdentifier("receive-address")
+                        CodeText(address.string).multilineTextAlignment(.center)
+                            .accessibilityIdentifier("receive-address")
                         HStack {
                             Button {
                                 UIPasteboard.general.string = address.string

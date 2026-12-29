@@ -9,6 +9,7 @@ struct SendView: View {
     @State private var payment: Payment?
     @State private var isScanning = false
     @State private var error: String?
+    @FocusState private var isTyping: Bool
 
     init(request: PaymentRequest?) {
         _recipient = State(initialValue: request?.address.string ?? "")
@@ -19,8 +20,10 @@ struct SendView: View {
         NavigationStack {
             Form {
                 Section("To") {
-                    TextField("NYC address", text: $recipient, axis: .vertical)
-                        .font(.body.monospaced())
+                    // One line: a second one would start with a hyphen that isn't in the address.
+                    TextField("NYC address", text: $recipient)
+                        .font(.footnote.monospaced())
+                        .focused($isTyping)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.asciiCapable)
@@ -38,6 +41,7 @@ struct SendView: View {
                 Section {
                     HStack {
                         TextField("0", text: $amount).keyboardType(.decimalPad).font(.title2)
+                            .focused($isTyping)
                             .accessibilityIdentifier("amount")
                         Text("NYC").foregroundStyle(.secondary)
                         Button("Max") { amount = Payment.largest(from: model.snapshot?.coins ?? []).editable }
@@ -82,6 +86,7 @@ struct SendView: View {
     }
 
     private func review() {
+        isTyping = false // So that the keyboard doesn't cover a message.
         guard let snapshot = model.snapshot else { return }
         do {
             let address = try PaymentRequest(recipient).address
@@ -137,7 +142,7 @@ private struct ReviewView: View {
                 Form {
                     LabeledContent("Amount", value: payment.amount.display + " NYC")
                     LabeledContent("Fee", value: "None")
-                    Section("To") { Text(payment.recipient.string).font(.callout.monospaced()) }
+                    Section("To") { CodeText(payment.recipient.string) }
                     Section {
                         Button(action: send) {
                             HStack { if isSending { ProgressView() }; Text(isSending ? "Sending…" : "Send") }

@@ -103,6 +103,23 @@ struct PrimaryButton: ButtonStyle {
     }
 }
 
+/// An address or a transaction ID. iOS adds a hyphen where it breaks a long word, which would look like
+/// part of the address, so this gives it invisible places to break instead.
+struct CodeText: View {
+    let code: String
+
+    init(_ code: String) { self.code = code }
+
+    var body: some View {
+        Text(code.map(String.init).joined(separator: "\u{200B}"))
+            .font(.callout.monospaced())
+            .accessibilityLabel(code)
+            .contextMenu {
+                Button { UIPasteboard.general.string = code } label: { Label("Copy", systemImage: "doc.on.doc") }
+            }
+    }
+}
+
 extension Color {
     static let navy = Color(red: 4 / 255, green: 30 / 255, blue: 66 / 255)
     static let brand = Color(red: 10 / 255, green: 84 / 255, blue: 152 / 255)
