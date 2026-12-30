@@ -270,11 +270,15 @@ public class AddressRequestFragment extends WalletFragment {
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
                 @Override public void afterTextChanged(Editable s) { updateView(); }
             });
-        } else if (account.getCoinType().equals(com.openwallet.core.coins.ZcashMain.get())) {
-            // Zcash: Unified / Transparent / Shielded selector. Reuses the SegWit tab
+        } else if (account instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
+            // Zcash: Unified / Transparent / Shielded selector. Ycash has no unified addresses. Reuses the SegWit tab
             // strip styling; buttons for address types the SDK hasn't derived yet are
             // disabled and re-enabled by updateView() once sync starts.
             addressTypeRadioGroup.setVisibility(View.VISIBLE);
+            final boolean unifiedType = hasUnifiedAddresses();
+            if (!unifiedType && ZEC_TYPE_UNIFIED.equals(selectedZecAddressType)) {
+                selectedZecAddressType = ZEC_TYPE_TRANSPARENT;
+            }
             final String[] zecTags = { ZEC_TYPE_UNIFIED, ZEC_TYPE_TRANSPARENT, ZEC_TYPE_SHIELDED };
             final String[] zecLabels = {
                     getString(R.string.address_type_zec_unified),
@@ -295,12 +299,19 @@ public class AddressRequestFragment extends WalletFragment {
                 btn.setPadding(dpToPx(12), dpToPx(6), dpToPx(12), dpToPx(6));
                 btn.setTextSize(13f);
                 if (zecTags[i].equals(selectedZecAddressType)) btn.setChecked(true);
+                if (i == 0 && !unifiedType) btn.setVisibility(View.GONE);
                 zecTypeButtons[i] = btn;
                 addressTypeRadioGroup.addView(btn);
             }
             addressTypeRadioGroup.setOnCheckedChangeListener((group, checkedId) -> {
                 View checkedBtn = group.findViewById(checkedId);
                 if (checkedBtn != null && checkedBtn.getTag() instanceof String) {
+                    if (!ZEC_TYPE_TRANSPARENT.equals(checkedBtn.getTag()) && isZecLocked()) {
+                        // Only the transparent address is known without the password
+                        zecTypeButtons[1].setChecked(true);
+                        ((WalletActivity) getActivity()).unlockForZcash();
+                        return;
+                    }
                     selectedZecAddressType = (String) checkedBtn.getTag();
                     updateView();
                 }
@@ -322,6 +333,14 @@ public class AddressRequestFragment extends WalletFragment {
         if (rate != null) updateExchangeRate(rate.rate);
         updateView();
         super.onViewStateRestored(savedInstanceState);
+    }
+
+    /** Whether shielded addresses wait for the password, and this screen can ask for it. */
+    private boolean isZecLocked() {
+        return getActivity() instanceof WalletActivity
+                && account instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet
+                && ((com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) account).isPaused()
+                && com.openwallet.wallet.util.ZecSeedCache.get() == null;
     }
 
     @Override
@@ -433,6 +452,10 @@ public class AddressRequestFragment extends WalletFragment {
         amountCalculatorLink.setExchangeRate((ExchangeRate) exchangeRate);
     }
 
+    private boolean hasUnifiedAddresses() {
+        return account.getCoinType().equals(com.openwallet.core.coins.ZcashMain.get());
+    }
+
     private static void setZecButtonAvailable(RadioButton btn, boolean available) {
         btn.setEnabled(available);
         btn.setAlpha(available ? 1f : 0.4f);
@@ -453,8 +476,6 @@ public class AddressRequestFragment extends WalletFragment {
                 customPathRow.setVisibility(View.GONE);
                 derivationPathView.setVisibility(View.GONE);
             }
-        } else if (account.getCoinType().equals(com.openwallet.core.coins.YcashMain.get())) {
-            receiveAddress = account.getReceiveAddress();
         } else if (account instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
             com.openwallet.core.wallet.families.zcash.ZcashSdkWallet zec =
                     (com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) account;
@@ -463,9 +484,9 @@ public class AddressRequestFragment extends WalletFragment {
             AbstractAddress shielded = zec.getShieldedAddress();
 
             if (zecTypeButtons != null) {
-                setZecButtonAvailable(zecTypeButtons[0], unified != null);
+                setZecButtonAvailable(zecTypeButtons[0], unified != null || isZecLocked());
                 setZecButtonAvailable(zecTypeButtons[1], transparent != null);
-                setZecButtonAvailable(zecTypeButtons[2], shielded != null);
+                setZecButtonAvailable(zecTypeButtons[2], shielded != null || isZecLocked());
             }
 
             if (ZEC_TYPE_TRANSPARENT.equals(selectedZecAddressType)) {

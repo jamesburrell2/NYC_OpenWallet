@@ -190,10 +190,12 @@ public class AccountFragment extends Fragment {
                 case BALANCE:
                     inflater.inflate(R.menu.balance, menu);
                     // Disable sign/verify for coins that don't support it
-                    menu.findItem(R.id.action_shield_zec).setVisible(
-                            account.getCoinType().equals(com.openwallet.core.coins.ZcashMain.get()));
-                    menu.findItem(R.id.action_zec_scan_start).setVisible(
-                            account.getCoinType().equals(com.openwallet.core.coins.ZcashMain.get()));
+                    boolean shielded = account instanceof
+                            com.openwallet.core.wallet.families.zcash.ZcashSdkWallet;
+                    menu.findItem(R.id.action_shield_zec).setVisible(shielded).setTitle(
+                            getString(R.string.action_shield_zec, account.getCoinType().getSymbol()));
+                    menu.findItem(R.id.action_zec_scan_start).setVisible(shielded).setTitle(
+                            getString(R.string.action_zec_scan_start, account.getCoinType().getName()));
                     menu.findItem(R.id.action_sign_verify_message)
                             .setVisible(account.getCoinType().canSignVerifyMessages());
                     break;

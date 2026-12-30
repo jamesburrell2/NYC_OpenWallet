@@ -2,14 +2,16 @@ package com.openwallet.core.coins;
 
 import com.openwallet.core.coins.families.ZcashSdkFamily;
 import com.openwallet.core.exceptions.AddressMalformedException;
+import com.openwallet.core.util.Bech32;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.zcash.ZcashSdkAddress;
 
 /**
- * Ycash (YEC), a 2019 fork of Zcash. Only transparent s1 and s3 addresses are supported.
+ * Ycash (YEC), a 2019 fork of Zcash. Transparent s1 and s3 addresses and
+ * shielded ys1 (Sapling) addresses are supported. Ycash has no newer shielded pool.
  *
- * It shares the account type of Zcash, with a backend that keeps the coins itself instead of
- * using the Zcash SDK. Parameters are from chainparams.cpp of github.com/ycashfoundation/ycash.
+ * It shares the account type of Zcash. Its backend keeps transparent coins itself, and leaves
+ * shielded coins to a Ycash build of the Zcash SDK. Parameters are from chainparams.cpp of github.com/ycashfoundation/ycash.
  */
 public class YcashMain extends ZcashSdkFamily {
     /**
@@ -45,14 +47,22 @@ public class YcashMain extends ZcashSdkFamily {
         return instance;
     }
 
+    /** Whether this is a shielded Sapling address. */
+    public static boolean isShielded(String addr) {
+        return addr.length() == 78 && addr.startsWith("ys1")
+                && Bech32.hasValidChecksum(addr, "ys", Bech32.Variant.BECH32);
+    }
+
     @Override
     public AbstractAddress newAddress(String addressStr) throws AddressMalformedException {
         String addr = addressStr == null ? "" : addressStr.trim();
         if (addr.startsWith("ys1")) {
-            throw new AddressMalformedException("Shielded Ycash addresses aren't supported");
-        }
-        if (!isTransparent(addr)) {
-            throw new AddressMalformedException("Invalid Ycash address: must be an s1 or s3 address");
+            if (!isShielded(addr)) {
+                throw new AddressMalformedException("Invalid shielded Ycash address");
+            }
+        } else if (!isTransparent(addr)) {
+            throw new AddressMalformedException(
+                    "Invalid Ycash address: must start with s1, s3 or ys1");
         }
         return new ZcashSdkAddress(this, addr);
     }

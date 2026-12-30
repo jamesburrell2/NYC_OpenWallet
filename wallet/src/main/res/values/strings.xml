@@ -5,6 +5,8 @@
     <string name="sync_block_height">Block %1$s</string>
     <string name="sync_syncing_percent">Syncing %1$.1f%%</string>
     <string name="sync_syncing_blocks_left">Syncing %1$.1f%%, %2$s blocks left</string>
+    <string name="sync_failing">Syncing isn\'t working right now, trying again. %1$s blocks left</string>
+    <string name="sync_long">%1$s\nThis can take hours. If you know when you first received coins, tap here to start from that date.</string>
     <string name="sync_paused_locked">Paused. Tap here to enter your password.</string>
     <string name="sync_synced">Synced</string>
     <string name="app_package" translatable="false">com.newyorkcoin.openwallet</string>
@@ -16,15 +18,15 @@
     <string name="action_edit_label">Edit label</string>
     <string name="action_empty_wallet">Use all funds</string>
     <string name="action_sweep_wallet">Sweep wallet</string>
-    <string name="action_shield_zec">Shield transparent ZEC</string>
-    <string name="shield_zec_message">%1$s is on your transparent address. This moves it to your own shielded balance, where you can spend it. It costs a small network fee and can take a few minutes.</string>
-    <string name="shield_zec_nothing">You have no transparent ZEC to shield.</string>
-    <string name="shield_zec_working">Shielding ZEC. This can take a few minutes.</string>
-    <string name="shield_zec_done">Shielding sent. You can spend this ZEC after it confirms.</string>
-    <string name="action_zec_scan_start">Zcash scan start date</string>
-    <string name="zec_scan_start_message">A restored wallet looks through every Zcash block since 2018, which can take hours and use several gigabytes of data. If you know when you first received Zcash in this wallet, choose that date or a little earlier.\n\nZcash is then scanned again from that date. Coins you received before it won\'t show until you choose an earlier date. Your funds aren\'t affected.</string>
+    <string name="action_shield_zec">Shield transparent %1$s</string>
+    <string name="shield_zec_message">%1$s is on your transparent address. This moves it to your own shielded balance, where you can spend it privately. It costs a small network fee and can take a few minutes.</string>
+    <string name="shield_zec_nothing">You have no transparent %1$s that can be shielded.</string>
+    <string name="shield_zec_working">Shielding %1$s. This can take a few minutes.</string>
+    <string name="shield_zec_done">Shielding sent. You can spend this %1$s after it confirms.</string>
+    <string name="action_zec_scan_start">%1$s scan start date</string>
+    <string name="zec_scan_start_message">A restored wallet looks through every %1$s block, which can take hours and use several gigabytes of data. If you know when you first received %1$s in this wallet, choose that date or a little earlier.\n\n%1$s is then scanned again from that date. Coins you received before it won\'t show until you choose an earlier date. Your funds aren\'t affected.</string>
     <string name="zec_scan_start_choose">Choose date</string>
-    <string name="zec_scan_start_done">Scanning Zcash again from the new date</string>
+    <string name="zec_scan_start_done">Scanning %1$s again from the new date</string>
     <string name="action_unspent_outputs">Unspent Outputs</string>
     <string name="unspent_outputs_title">Unspent Outputs</string>
     <string name="unspent_outputs_empty">No unspent outputs</string>
@@ -81,7 +83,7 @@
     <!-- &#8230; is the ... character -->
     <string name="unlocking_wallet_working">Unlocking your wallet&#8230;</string>
     <string name="unlocking_wallet_error_title">Could not unlock your wallet</string>
-    <string name="zec_unlock_for_sync_message">Zcash needs your password once per session to sync. Your balance stays paused until then.</string>
+    <string name="zec_unlock_for_sync_message">Zcash and Ycash need your password once per session to sync. Your balance stays paused until then.</string>
     <string name="address_type_zec_unified">Unified</string>
     <string name="address_type_zec_transparent">Transparent</string>
     <string name="address_type_zec_shielded">Shielded</string>
@@ -451,6 +453,11 @@
     <string name="account_public_key_label">Public key</string>
     <string name="account_extended_public_key_label">Extended public key</string>
     <string name="account_public_key_warning">Sharing your public key will allow anybody to view your balance and transaction history.</string>
+    <string name="account_address_label">Address</string>
+    <string name="account_viewing_key_label">Viewing key</string>
+    <string name="account_viewing_key_warning">Sharing your viewing key will allow anybody to view your balance and all transactions, including shielded ones. They can\'t spend your coins with it.</string>
+    <string name="account_viewing_key_locked">Your viewing key is shown here once Zcash is syncing. If it is paused, enter your password first.</string>
+    <string name="account_zec_paths">Transparent: m/44\'/%1$d\'/0\'\nShielded: m/32\'/%1$d\'/0\'</string>
     <string name="account_derivation_path_label">Derivation path</string>
     <string name="account_private_key_label">Private key</string>
     <string name="account_extended_private_key_label">Extended private key</string>

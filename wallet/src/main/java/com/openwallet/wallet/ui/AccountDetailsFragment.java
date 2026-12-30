@@ -10,7 +10,9 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.openwallet.core.coins.ZcashMain;
 import com.openwallet.core.wallet.WalletAccount;
+import com.openwallet.core.wallet.families.zcash.ZcashSdkWallet;
 import com.openwallet.wallet.Constants;
 import com.openwallet.wallet.R;
 import com.openwallet.wallet.WalletApplication;
@@ -25,6 +27,9 @@ import static com.openwallet.core.Preconditions.checkNotNull;
 public class AccountDetailsFragment extends Fragment {
     private String publicKeySerialized;
     private String derivationPath;
+    private int keyLabel = R.string.account_public_key_label;
+    /** 0 for none */
+    private int keyWarning = R.string.account_public_key_warning;
 
     public static AccountDetailsFragment newInstance(WalletAccount account) {
         AccountDetailsFragment fragment = new AccountDetailsFragment();
@@ -54,6 +59,21 @@ public class AccountDetailsFragment extends Fragment {
 
         if (account instanceof com.openwallet.core.wallet.WalletPocketHD) {
             derivationPath = ((com.openwallet.core.wallet.WalletPocketHD) account).getDerivationPath();
+        } else if (account instanceof ZcashSdkWallet) {
+            // These wallets have no extended public key. A viewing key does its work.
+            String viewingKey = ((ZcashSdkWallet) account).getViewingKey();
+            boolean isZcash = account.getCoinType().equals(ZcashMain.get());
+            if (isZcash && viewingKey != null) {
+                publicKeySerialized = viewingKey;
+                keyLabel = R.string.account_viewing_key_label;
+                keyWarning = R.string.account_viewing_key_warning;
+            } else {
+                // Ycash has no standard format for unified viewing keys
+                keyLabel = R.string.account_address_label;
+                keyWarning = isZcash ? R.string.account_viewing_key_locked : 0;
+            }
+            derivationPath = getString(
+                    R.string.account_zec_paths, account.getCoinType().getBip44Index());
         }
     }
 
@@ -65,6 +85,13 @@ public class AccountDetailsFragment extends Fragment {
         TextView publicKey = (TextView) view.findViewById(R.id.public_key);
         publicKey.setOnClickListener(getPubKeyOnClickListener());
         publicKey.setText(publicKeySerialized);
+        ((TextView) view.findViewById(R.id.public_key_label)).setText(keyLabel);
+        TextView warning = (TextView) view.findViewById(R.id.public_key_warning);
+        if (keyWarning != 0) {
+            warning.setText(keyWarning);
+        } else {
+            warning.setVisibility(View.GONE);
+        }
 
         TextView pathLabel = (TextView) view.findViewById(R.id.derivation_path_label);
         TextView pathView = (TextView) view.findViewById(R.id.derivation_path);

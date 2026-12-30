@@ -76,6 +76,47 @@ public class TransparentCoinsTest {
     }
 
     @Test
+    public void shieldedAddresses() throws Exception {
+        // Both from the Ycash build of the Zcash library, for a seed of 64 times 7
+        byte[] seed = new byte[64];
+        Arrays.fill(seed, (byte) 7);
+        assertEquals("s1eodgSQxQnTvzDHqFLsYQamwpG9C45RsT8",
+                new TransparentCoins(YEC, YcashMain.CONSENSUS_BRANCH_ID, seed).key(347, 0, 0, 0).address);
+        String shielded =
+                "ys1jgak43tydjel3ehn92hze8suyhmk7nxaexgve3ujs4npradm9w4y04dwtapchev7zxc7cktweke";
+        assertEquals(shielded, YEC.newAddress(" " + shielded).toString());
+        assertTrue(YcashMain.isShielded(shielded));
+        assertFalse(YcashMain.isShielded(OTHER));
+        assertEquals(Collections.singletonList(YEC), GenericUtils.getPossibleTypes(shielded));
+        assertEquals(shielded, new CoinURI("ycash:" + shielded).getAddress().toString());
+        String zcash =
+                "zs13x79khp5z0ydgnfue8p88fjnrjxtnz0gwxyef525gd77p72nqh7zr447n6klgr5yexzp64nc7hf";
+        for (String bad : new String[] {zcash, shielded.substring(0, 77) + "q", shielded + "q"}) {
+            try {
+                YEC.newAddress(bad);
+                fail("Accepted " + bad);
+            } catch (AddressMalformedException expected) { }
+        }
+        try {
+            ZcashMain.get().newAddress(shielded);
+            fail("Zcash accepted a Ycash address");
+        } catch (AddressMalformedException expected) { }
+    }
+
+    @Test
+    public void readsWhatATransactionSpends() throws Exception {
+        List<Coin> available = Arrays.asList(coin(1, 50_000), coin(2, 200_000));
+        Plan plan = coins.plan(available, OTHER, 220_000);
+        byte[] raw = coins.sign(plan, change, 100);
+        assertFalse(TransparentCoins.isShielded(raw));
+        assertEquals(plan.outpoints(), TransparentCoins.spentBy(raw));
+        try {
+            TransparentCoins.spentBy(Arrays.copyOf(raw, raw.length - 1));
+            fail("Read half a transaction");
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test
     public void paysWithChangeAndValidSignatures() throws Exception {
         List<Coin> available = Arrays.asList(coin(1, 50_000), coin(2, 200_000), coin(3, 100_000));
         Plan plan = coins.plan(available, OTHER, 250_000);

@@ -147,6 +147,9 @@ final public class Wallet {
             if (seed == null) return null;
             if (!seed.isEncrypted()) return seed.getSeedBytes();
             checkNotNull(aesKey, "AES key required to read an encrypted seed");
+            // About 1 in 256 wrong keys decrypts the mnemonic to other text without an error. The
+            // master key is compared with its public key, so this throws for every wrong key.
+            masterKey.decrypt(getKeyCrypter(), aesKey);
             List<String> mnemonic;
             try {
                 mnemonic = decodeMnemonicCode(getKeyCrypter().decrypt(seed.getEncryptedData(), aesKey));

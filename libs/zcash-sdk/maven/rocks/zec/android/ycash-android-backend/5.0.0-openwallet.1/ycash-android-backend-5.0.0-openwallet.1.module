@@ -1,0 +1,98 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "rocks.zec.android",
+    "module": "ycash-android-backend",
+    "version": "5.0.0-openwallet.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.13"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "files": [
+        {
+          "name": "ycash-android-backend-5.0.0-openwallet.1.aar",
+          "url": "ycash-android-backend-5.0.0-openwallet.1.aar",
+          "size": 16241598,
+          "sha512": "c62ea4b20923627b8fdd1e18d656672a26ffe345cae8a3b7ce25470e124dc59ed58c52bccb8720144f455c82ce683bb1046cd6b7b5165c6f39dbba2965183e65",
+          "sha256": "597b26a997ff5103fb021441f8c84035ea4a02e2d8dcfd8c13834b4da8e1aba4",
+          "sha1": "e5d852f94ffbb47e7181f582b82f5c54a52a987a",
+          "md5": "a8bf62665bdde323e825298a102ffd20"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ycash-android-backend-5.0.0-openwallet.1.aar",
+          "url": "ycash-android-backend-5.0.0-openwallet.1.aar",
+          "size": 16241598,
+          "sha512": "c62ea4b20923627b8fdd1e18d656672a26ffe345cae8a3b7ce25470e124dc59ed58c52bccb8720144f455c82ce683bb1046cd6b7b5165c6f39dbba2965183e65",
+          "sha256": "597b26a997ff5103fb021441f8c84035ea4a02e2d8dcfd8c13834b4da8e1aba4",
+          "sha1": "e5d852f94ffbb47e7181f582b82f5c54a52a987a",
+          "md5": "a8bf62665bdde323e825298a102ffd20"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ycash-android-backend-5.0.0-openwallet.1-sources.jar",
+          "url": "ycash-android-backend-5.0.0-openwallet.1-sources.jar",
+          "size": 261,
+          "sha512": "1487e5a20c9e4d74f298e07c42e96a61be11b7a768c3fbc199ee138cd68e1fc2267d1cfe3f11f288acc05df755315344d052cc5f6f751f126ab4fe1caa5125ea",
+          "sha256": "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
+          "sha1": "2ad14aed781c4a73ed4dbb421966d408a0a06686",
+          "md5": "f43436d6bec321290f6af228ad602604"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseJavaDocPublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ycash-android-backend-5.0.0-openwallet.1-javadoc.jar",
+          "url": "ycash-android-backend-5.0.0-openwallet.1-javadoc.jar",
+          "size": 261,
+          "sha512": "1487e5a20c9e4d74f298e07c42e96a61be11b7a768c3fbc199ee138cd68e1fc2267d1cfe3f11f288acc05df755315344d052cc5f6f751f126ab4fe1caa5125ea",
+          "sha256": "c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3",
+          "sha1": "2ad14aed781c4a73ed4dbb421966d408a0a06686",
+          "md5": "f43436d6bec321290f6af228ad602604"
+        }
+      ]
+    }
+  ]
+}

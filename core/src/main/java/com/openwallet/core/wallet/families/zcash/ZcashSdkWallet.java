@@ -223,6 +223,12 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         return null;
     }
 
+    /** See {@link ZcashBackendDelegate#getViewingKey()}. */
+    @Nullable
+    public String getViewingKey() {
+        return backend != null ? backend.getViewingKey() : null;
+    }
+
     @Override
     public ZcashSdkAddress getChangeAddress() {
         return getReceiveAddress();
@@ -343,6 +349,17 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
     /** See {@link ZcashBackendDelegate#getBlocksLeft()}. */
     public long getBlocksLeft() {
         return backend != null ? backend.getBlocksLeft() : -1;
+    }
+
+    /** See {@link ZcashBackendDelegate#isScanFailing()}. */
+    public boolean isScanFailing() {
+        return backend != null && backend.isScanFailing();
+    }
+
+    /** Why the wallet isn't connected, in words for the user, or null if nothing went wrong. */
+    @Nullable
+    public String getConnectionProblem() {
+        return backend != null && !backend.isConnected() ? backend.getLastErrorMessage() : null;
     }
 
     /** Whether the wallet waits for its seed, which an encrypted wallet has only after unlocking. */
@@ -661,8 +678,8 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
                 .append(type.value(spendable).toFriendlyString()).append(" now.");
         if (transparent > 0) {
             message.append(" Another ").append(type.value(transparent).toFriendlyString())
-                    .append(" is on your transparent address. Choose \"Shield transparent ZEC\"")
-                    .append(" in the menu to make it spendable.");
+                    .append(" is on your transparent address. Choose \"Shield transparent ")
+                    .append(type.getSymbol()).append("\" in the menu to make it spendable.");
         } else if (backend.getBalanceZatoshi() > spendable) {
             message.append(" The rest is waiting for confirmations, or is in another account.");
         }

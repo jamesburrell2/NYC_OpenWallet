@@ -344,9 +344,11 @@ public class CoinServiceImpl extends Service implements CoinService {
             }
 
             zecWallet.setBackend(type.equals(YcashMain.get())
-                    ? new YcashBackendImpl(this, seedBytes, servers)
+                    ? new YcashBackendImpl(
+                            this, seedBytes, servers, wallet.getSeedCreationTimeSeconds())
                     : new ZcashSdkBackendImpl(
-                            this, seedBytes, servers, wallet.getSeedCreationTimeSeconds()));
+                            this, seedBytes, servers, wallet.getSeedCreationTimeSeconds(),
+                            ZcashSdkBackendImpl.Chain.ZCASH));
             log.info("Injected backend for {}", type.getName());
         }
     }
