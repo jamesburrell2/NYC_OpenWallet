@@ -726,6 +726,41 @@ public class WalletPocketHD extends BitWalletBase {
     }
 
     /**
+     * The current unused receive address of the given type, always one this account watches (see
+     * {@link #getActiveAddresses()}), or null if the account can't receive on that type now.
+     */
+    @Nullable
+    public AbstractAddress getReceiveAddress(AddressType addressType) {
+        DeterministicKey key = getReceiveKey(addressType);
+        return key == null ? null : type.addressFromKey(key, addressType);
+    }
+
+    /** The key behind {@link #getReceiveAddress(AddressType)}. */
+    @Nullable
+    public DeterministicKey getReceiveKey(AddressType addressType) {
+        // Taproot addresses aren't watched, and the wallet couldn't spend from them
+        if (addressType == AddressType.TAPROOT
+                || !type.effectiveAddressTypes(getLastBlockSeenHeight()).contains(addressType)) {
+            return null;
+        }
+        lock.lock();
+        try {
+            // Every key of a single-path pocket is watched in all types; a branch of a bundled
+            // pocket is only watched in its own type.
+            SimpleHDKeyChain keychain = keys;
+            if (bundled) {
+                int idx = purposes.indexOf(addressType);
+                if (idx < 0) return null;
+                keychain = keychains.get(idx);
+            }
+            return keychain.getCurrentUnusedKey(SimpleHDKeyChain.KeyPurpose.RECEIVE_FUNDS);
+        } finally {
+            lock.unlock();
+            subscribeToAddressesIfNeeded();
+        }
+    }
+
+    /**
      * Used to force keys creation, could take long time to complete so use it in a background
      * thread.
      */
@@ -792,8 +827,10 @@ public class WalletPocketHD extends BitWalletBase {
     public void markAddressAsUsed(AbstractAddress address) {
         checkArgument(address.getType().equals(type), "Wrong address type");
         if (!bundled) {
-            // Single-path pocket: preserve the exact historical behaviour.
-            if (address instanceof BitAddress) {
+            // Every key is watched in all its types, so a payment on any of them uses up the key
+            if (address instanceof BitAddress && isP2SHAddress(address)) {
+                markP2shScriptHashAsUsed(((BitAddress) address).getHash160());
+            } else if (address instanceof BitAddress) {
                 markAddressAsUsed((BitAddress) address);
             } else if (address instanceof SegwitAddress) {
                 // SegwitAddress shares the same HASH160 as the corresponding legacy key,

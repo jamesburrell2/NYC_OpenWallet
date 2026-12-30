@@ -4,6 +4,7 @@ import com.openwallet.core.coins.CoinType;
 import com.openwallet.core.coins.Value;
 import com.openwallet.core.messages.MessageFactory;
 import com.openwallet.core.messages.TxMessage;
+import com.openwallet.core.util.BitAddressUtils;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.AbstractTransaction;
 import com.openwallet.core.wallet.AbstractWallet;
@@ -264,16 +265,12 @@ public final class BitTransaction implements AbstractTransaction {
                 AbstractAddress address = BitAddress.from(type, output.getScriptPubKey());
                 outputs.add(new AbstractOutput(address, type.value(output.getValue())));
             } catch (Exception e) {
-                // Fall back to SegwitAddress for P2WPKH outputs (OP_0 PUSH_20 <hash160>)
-                try {
-                    byte[] prog = output.getScriptPubKey().getProgram();
-                    if (prog.length == 22 && (prog[0] & 0xff) == 0x00 && (prog[1] & 0xff) == 0x14) {
-                        byte[] hash160 = new byte[20];
-                        System.arraycopy(prog, 2, hash160, 0, 20);
-                        AbstractAddress addr = SegwitAddress.fromHash160(type, hash160);
-                        outputs.add(new AbstractOutput(addr, type.value(output.getValue())));
-                    }
-                } catch (Exception ignored) { /* ignore */ }
+                // bitcoinj doesn't know bech32 outputs, so read those here
+                AbstractAddress address =
+                        BitAddressUtils.witnessAddressFromScript(type, output.getScriptBytes());
+                if (address != null) {
+                    outputs.add(new AbstractOutput(address, type.value(output.getValue())));
+                }
             }
         }
         return outputs;

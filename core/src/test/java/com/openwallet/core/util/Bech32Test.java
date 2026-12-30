@@ -67,6 +67,29 @@ public class Bech32Test {
         Bech32.decode("notabech32string");
     }
 
+    private static void assertRejected(String address) {
+        try {
+            Bech32.decode(address);
+            org.junit.Assert.fail("must reject " + address);
+        } catch (IllegalArgumentException expected) { }
+    }
+
+    @Test
+    public void rejectsInvalidAddressesFromBip350() {
+        // v1 with the old bech32 checksum, v0 with the bech32m checksum
+        assertRejected("bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqh2y7hd");
+        assertRejected("BC1S0XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQ54WELL");
+        assertRejected("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kemeawh");
+        // Invalid witness version, program length and padding
+        assertRejected("BC130XLXVLHEMJA6C4DQV22UAPCTQUPFHLXM9H8Z3K2E72Q4K9HCZ7VQ7ZWS8R");
+        assertRejected("bc1pw5dgrnzv");
+        assertRejected("BC1QR508D6QEJXTDG4Y5R3ZARVARYV98GJ9P");
+        assertRejected("bc1gmk9yu");
+        // Upper case is fine, mixed case isn't
+        Bech32.decode("BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4");
+        assertRejected("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3T4");
+    }
+
     private static byte[] hexToBytes(String hex) {
         int len = hex.length();
         byte[] data = new byte[len / 2];

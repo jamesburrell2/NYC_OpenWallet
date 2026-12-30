@@ -9,8 +9,6 @@ import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.coins.ZcashAddress;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
-import com.openwallet.core.wallet.families.bitcoin.SegwitAddress;
-import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 import com.openwallet.core.wallet.families.nxt.NxtAddress;
 import com.google.common.collect.ImmutableList;
 
@@ -45,7 +43,7 @@ public class GenericUtils {
     public static String addressSplitToGroupsMultiline(final AbstractAddress address) {
         if (address instanceof NxtAddress) {
             return addressSplitToGroupsMultiline((NxtAddress) address);
-        } else if (address instanceof SegwitAddress || address instanceof TaprootAddress) {
+        } else if (BitAddressUtils.isWitnessAddress(address)) {
             return addressSplitToGroupsMultilineBech32(address.toString());
         } else if (address instanceof BitAddress) {
             return addressSplitToGroupsMultiline((BitAddress) address);
@@ -101,7 +99,7 @@ public class GenericUtils {
     public static String addressSplitToGroups(final AbstractAddress address) {
         if (address instanceof NxtAddress) {
             return addressSplitToGroups((NxtAddress) address);
-        } else if (address instanceof SegwitAddress || address instanceof TaprootAddress) {
+        } else if (BitAddressUtils.isWitnessAddress(address)) {
             return address.toString(); // bech32 already has natural grouping; no-op split
         } else if (address instanceof BitAddress) {
             return addressSplitToGroups((BitAddress) address);

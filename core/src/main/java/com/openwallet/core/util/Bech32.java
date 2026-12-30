@@ -50,7 +50,11 @@ public final class Bech32 {
 
     /** Decode a bech32 or bech32m string. Throws IllegalArgumentException on any error. */
     public static DecodedBech32 decode(String bech) {
-        bech = bech.toLowerCase(Locale.ROOT);
+        String lower = bech.toLowerCase(Locale.ROOT);
+        if (!bech.equals(lower) && !bech.equals(bech.toUpperCase(Locale.ROOT)))
+            throw new IllegalArgumentException("Mixed upper and lower case");
+        bech = lower;
+        if (bech.length() > 90) throw new IllegalArgumentException("Too long");
         int sepPos = bech.lastIndexOf('1');
         if (sepPos < 1 || sepPos + 7 > bech.length())
             throw new IllegalArgumentException("Invalid bech32 string: " + bech);
@@ -71,7 +75,13 @@ public final class Bech32 {
         else throw new IllegalArgumentException("Invalid checksum");
 
         byte[] stripped = Arrays.copyOfRange(data, 0, data.length - 6);
+        if (stripped.length == 0) throw new IllegalArgumentException("No witness version");
         int witnessVersion = stripped[0] & 0xFF;
+        if (witnessVersion > 16)
+            throw new IllegalArgumentException("Invalid witness version: " + witnessVersion);
+        // BIP350: version 0 must use the bech32 checksum and later versions bech32m
+        if ((witnessVersion == 0) != (variant == Variant.BECH32))
+            throw new IllegalArgumentException("Wrong checksum type for witness version");
         byte[] program = convertBits(Arrays.copyOfRange(stripped, 1, stripped.length), 5, 8, false);
         if (program.length < 2 || program.length > 40)
             throw new IllegalArgumentException("Invalid program length");

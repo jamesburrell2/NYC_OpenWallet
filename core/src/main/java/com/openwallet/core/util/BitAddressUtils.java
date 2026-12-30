@@ -5,6 +5,8 @@ import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
 import com.openwallet.core.wallet.families.bitcoin.SegwitAddress;
+import com.openwallet.core.wallet.families.bitcoin.SegwitScriptAddress;
+import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 
 import org.bitcoinj.core.Address;
 import org.bitcoinj.core.AddressFormatException;
@@ -14,6 +16,8 @@ import org.bitcoinj.core.WrongNetworkException;
 import org.bitcoinj.script.Script;
 
 import java.util.Arrays;
+
+import javax.annotation.Nullable;
 
 import static com.openwallet.core.Preconditions.checkArgument;
 
@@ -31,17 +35,50 @@ public class BitAddressUtils {
         return ((BitAddress) address).getHash160();
     }
 
+    /** True for bech32 and bech32m addresses, which the bundled bitcoinj doesn't know about. */
+    public static boolean isWitnessAddress(AbstractAddress address) {
+        return address instanceof SegwitAddress || address instanceof SegwitScriptAddress
+                || address instanceof TaprootAddress;
+    }
+
+    /** The output script that pays the given bech32 or bech32m address. */
+    public static byte[] witnessOutputScript(AbstractAddress address) {
+        int version = 0;
+        byte[] program;
+        if (address instanceof SegwitAddress) {
+            program = ((SegwitAddress) address).getHash160();
+        } else if (address instanceof SegwitScriptAddress) {
+            program = ((SegwitScriptAddress) address).getScriptHash();
+        } else if (address instanceof TaprootAddress) {
+            version = 1;
+            program = ((TaprootAddress) address).getOutputKey();
+        } else {
+            throw new IllegalArgumentException("Not a SegWit address: " + address.getClass());
+        }
+        byte[] script = new byte[2 + program.length];
+        script[0] = (byte) (version == 0 ? 0x00 : 0x50 + version); // OP_0, OP_1..OP_16
+        script[1] = (byte) program.length;
+        System.arraycopy(program, 0, script, 2, program.length);
+        return script;
+    }
+
+    /** The bech32 or bech32m address an output script pays, or null if it isn't one we know. */
+    @Nullable
+    public static AbstractAddress witnessAddressFromScript(CoinType type, byte[] script) {
+        if (type.getBech32Hrp() == null || script.length < 2 || script[1] != script.length - 2) {
+            return null;
+        }
+        byte[] program = Arrays.copyOfRange(script, 2, script.length);
+        if (script[0] == 0x00 && program.length == 20) return SegwitAddress.fromHash160(type, program);
+        if (script[0] == 0x00 && program.length == 32) return SegwitScriptAddress.fromScriptHash(type, program);
+        if (script[0] == 0x51 && program.length == 32) return TaprootAddress.fromOutputKey(type, program);
+        return null;
+    }
+
     public static boolean producesAddress(Script script, AbstractAddress address) {
         try {
-            if (address instanceof SegwitAddress) {
-                // P2WPKH script: OP_0 (0x00) + OP_PUSHBYTES_20 (0x14) + 20-byte hash160
-                byte[] prog = script.getProgram();
-                if (prog.length == 22 && (prog[0] & 0xff) == 0x00 && (prog[1] & 0xff) == 0x14) {
-                    byte[] scriptHash = new byte[20];
-                    System.arraycopy(prog, 2, scriptHash, 0, 20);
-                    return Arrays.equals(scriptHash, ((SegwitAddress) address).getHash160());
-                }
-                return false;
+            if (isWitnessAddress(address)) {
+                return Arrays.equals(script.getProgram(), witnessOutputScript(address));
             }
             return BitAddress.from(address.getType(), script).equals(address);
         } catch (AddressMalformedException | ScriptException e) {

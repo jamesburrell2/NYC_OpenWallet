@@ -48,4 +48,15 @@ public final class SegwitAddress implements AbstractAddress, Serializable {
 
     @Override
     public long getId() { return ByteBuffer.wrap(hash160).getLong(); }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        SegwitAddress other = (SegwitAddress) o;
+        return coinType.equals(other.coinType) && Arrays.equals(hash160, other.hash160);
+    }
+
+    @Override
+    public int hashCode() { return Arrays.hashCode(hash160); }
 }

@@ -6,6 +6,7 @@ import com.openwallet.core.util.Bech32;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
 import com.openwallet.core.wallet.families.bitcoin.SegwitAddress;
+import com.openwallet.core.wallet.families.bitcoin.SegwitScriptAddress;
 import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 
 /**
@@ -28,6 +29,13 @@ public abstract class BitFamily extends CoinType {
         if (getBech32Hrp() != null) {
             try {
                 Bech32.DecodedBech32 decoded = Bech32.decode(addressStr);
+                if (!getBech32Hrp().equals(decoded.hrp)) {
+                    throw new AddressMalformedException("Address is for another coin: " + addressStr);
+                }
+                if (decoded.witnessVersion == 0 && decoded.program.length == 32) {
+                    // P2WSH: program is the 32-byte script hash
+                    return SegwitScriptAddress.fromScriptHash(this, decoded.program);
+                }
                 if (decoded.witnessVersion == 0) {
                     // P2WPKH: program is the 20-byte key hash
                     return SegwitAddress.fromHash160(this, decoded.program);

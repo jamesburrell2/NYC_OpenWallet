@@ -30,6 +30,7 @@ public class BitcoinMain extends BitFamily {
         softDustPolicy = SoftDustPolicy.AT_LEAST_BASE_FEE_IF_SOFT_DUST_TXO_PRESENT;
         signedMessageHeader = toBytes("Bitcoin Signed Message:\n");
         bech32Hrp = "bc";
+        taprootActive = true;
         supportedAddressTypes = Collections.unmodifiableSet(EnumSet.of(
                 AddressType.LEGACY,
                 AddressType.COMPATIBLE,

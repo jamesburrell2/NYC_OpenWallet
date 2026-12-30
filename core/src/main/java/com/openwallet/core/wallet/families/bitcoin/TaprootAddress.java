@@ -15,7 +15,7 @@ import java.util.Arrays;
  * Taproot P2TR address — bech32m encoded, witness version 1.
  * Key-path tweak per BIP341: Q = lift_x(x(P)) + t·G
  * where t = int(hash_taptweak(bytes(P))).
- * Receive display only — no spending path in this release.
+ * The wallet can pay these addresses, but has no path to spend from one.
  */
 public final class TaprootAddress implements AbstractAddress, Serializable {
     private static final long serialVersionUID = 1L;
@@ -81,6 +81,17 @@ public final class TaprootAddress implements AbstractAddress, Serializable {
 
     @Override
     public long getId() { return ByteBuffer.wrap(outputKey32).getLong(); }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        TaprootAddress other = (TaprootAddress) o;
+        return coinType.equals(other.coinType) && Arrays.equals(outputKey32, other.outputKey32);
+    }
+
+    @Override
+    public int hashCode() { return Arrays.hashCode(outputKey32); }
 
     /**
      * BIP341 key-path tweak:
