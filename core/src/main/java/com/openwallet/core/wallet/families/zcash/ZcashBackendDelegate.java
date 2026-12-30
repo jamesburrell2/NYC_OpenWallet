@@ -53,10 +53,19 @@ public interface ZcashBackendDelegate {
     // ---- Balance ------------------------------------------------------------
 
     /**
-     * Total spendable balance in zatoshi (1 ZEC = 1e8 zatoshi), summing
-     * transparent + Sapling + Orchard pools.
+     * Total balance in zatoshi (1 ZEC = 1e8 zatoshi) over all pools and accounts, including
+     * coins that can't be spent yet.
      */
     long getBalanceZatoshi();
+
+    /**
+     * The most that one payment could use right now, before its fee. A payment spends the
+     * confirmed shielded coins of a single account.
+     */
+    long getSpendableZatoshi();
+
+    /** Coins on transparent addresses. They must be shielded before they can be spent. */
+    long getTransparentZatoshi();
 
     // ---- Status -------------------------------------------------------------
 
@@ -71,9 +80,19 @@ public interface ZcashBackendDelegate {
     boolean isLoading();
 
     /**
-     * Sync progress as an integer 0–100. Returns 0 before sync starts, 100 when fully synced.
+     * Sync progress in tenths of a percent: 0 before sync starts, 1000 when fully synced.
      */
-    int getSyncProgressPercent();
+    int getSyncProgressTenths();
+
+    /**
+     * Forgets what was scanned and scans again from {@code epochSeconds}. Coins received before
+     * then won't be found until a scan starts earlier. Keys and funds aren't affected.
+     *
+     * @throws IllegalStateException if a payment is still on its way, with a message for the user
+     */
+    default void rescanFrom(long epochSeconds) {
+        throw new UnsupportedOperationException();
+    }
 
     /**
      * Human-readable description of the last fatal sync error, or null if healthy.
@@ -105,6 +124,27 @@ public interface ZcashBackendDelegate {
     // ---- Sending ------------------------------------------------------------
 
     /**
+     * Plans a payment and returns its exact fee in zatoshi. Blocking; nothing is sent.
+     *
+     * @throws Exception if the payment can't be made, with a message for the user
+     */
+    long estimateFee(String recipient, long zatoshi) throws Exception;
+
+    /**
+     * Returns the largest amount in zatoshi that can be paid to {@code recipient} after the fee.
+     * Blocking; nothing is sent.
+     *
+     * @throws Exception if nothing can be sent, with a message for the user
+     */
+    long estimateMaxSendable(String recipient) throws Exception;
+
+    /**
+     * Moves the coins on this wallet's transparent addresses to its own shielded balance, where
+     * they can be spent. This is an on-chain transaction and costs the network fee.
+     */
+    void shieldTransparentFunds(SendCallback callback);
+
+    /**
      * Callback interface for async ZEC sends.
      */
     interface SendCallback {
@@ -114,7 +154,7 @@ public interface ZcashBackendDelegate {
         void onSuccess(String txId);
 
         /**
-         * Called if the send fails for any reason.
+         * Called if the send fails for any reason, with a message for the user.
          */
         void onError(Exception e);
     }

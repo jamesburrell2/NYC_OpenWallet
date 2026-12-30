@@ -570,11 +570,11 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
                         java.text.NumberFormat.getIntegerInstance().format(height));
             }
         } else if (pocket instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
-            int pct = ((com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) pocket)
-                    .getSyncProgressPercent();
-            if (pct >= 0 && pct < 100) {
-                text = getString(R.string.sync_syncing_percent, pct);
-            } else if (pct >= 100) {
+            int tenths = ((com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) pocket)
+                    .getSyncProgressTenths();
+            if (tenths >= 0 && tenths < 1000) {
+                text = getString(R.string.sync_syncing_percent, tenths / 10f);
+            } else if (tenths >= 1000) {
                 text = getString(R.string.sync_synced);
             }
         }

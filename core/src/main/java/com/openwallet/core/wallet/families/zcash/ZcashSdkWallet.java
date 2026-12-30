@@ -14,28 +14,35 @@ import com.openwallet.core.wallet.SendRequest;
 import com.openwallet.core.wallet.SignedMessage;
 import com.openwallet.core.wallet.Wallet;
 import com.openwallet.core.wallet.WalletAccountEventListener;
+import com.openwallet.core.wallet.WalletConnectivityStatus;
 
 import org.bitcoinj.core.ECKey;
 import org.bitcoinj.core.Sha256Hash;
+import org.bitcoinj.core.TransactionConfidence.ConfidenceType;
 import org.bitcoinj.crypto.ChildNumber;
 import org.bitcoinj.crypto.DeterministicKey;
 import org.bitcoinj.crypto.HDKeyDerivation;
 import org.bitcoinj.crypto.KeyCrypter;
+import org.bitcoinj.crypto.KeyCrypterException;
 import org.bitcoinj.wallet.RedeemData;
 
 import javax.annotation.Nullable;
 
 import java.io.Serializable;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.openwallet.core.wallet.WalletAccount.WalletAccountException;
 
@@ -48,22 +55,16 @@ import org.spongycastle.crypto.params.KeyParameter;
  * falls back to displaying the BIP-44 derived transparent t-address with a zero balance.
  * Once {@link #setBackend(ZcashBackendDelegate)} is called and {@link ZcashBackendDelegate#startSync()}
  * completes, Unified Addresses and live balances are available.
- *
- * Sending (proposeTransfer / createProposedTransactions) is planned for Phase 3.
  */
 public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdkAddress>
         implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    /** ZIP-317 conventional fee: 5,000 zat marginal fee x 3 logical actions (typical shielded send). */
-    public static final long ZIP317_STANDARD_FEE = 15_000L;
     /**
-     * Conservative margin for "send all" - covers cross-pool sends (up to 4 actions).
-     * The SDK computes the exact ZIP-317 fee at proposal time, so send-all may leave
-     * up to 5,000 zat behind; exact-fee send-all requires a proposeTransfer round-trip
-     * and is deferred.
+     * How long to wait for a payment to be created and sent. Creating the proof can take minutes
+     * on a phone, and the first Sapling payment also downloads its proving parameters.
      */
-    public static final long SEND_ALL_FEE_MARGIN = 20_000L;
+    private static final long SEND_TIMEOUT_SECONDS = 600;
 
     /** Fallback t-address derived from the BIP-44 HD key — available before SDK init. */
     private final ZcashSdkAddress tAddress;
@@ -73,11 +74,8 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
 
     @Nullable private transient Wallet wallet;
 
-    /**
-     * Stores pending outgoing transactions created by {@link #getSendToRequest} until the send
-     * is confirmed by the synchronizer and appears in the backend's transaction history.
-     */
-    private final Map<Sha256Hash, ZcashSdkTransaction> txMap = new HashMap<>();
+    /** Payments that were sent but that the backend doesn't list yet, by transaction id. */
+    private final Map<Sha256Hash, ZcashSdkTransaction> txMap = new ConcurrentHashMap<>();
     private Value balance;
 
     private final CopyOnWriteArrayList<ListenerRegistration> listeners = new CopyOnWriteArrayList<>();
@@ -154,10 +152,13 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         final boolean balanceChanged =
                 lastNotifiedBalance == null || newBalance.compareTo(lastNotifiedBalance) != 0;
         lastNotifiedBalance = newBalance;
+        final WalletConnectivityStatus connectivity = getConnectivityStatus();
         for (final ListenerRegistration reg : listeners) {
             reg.executor.execute(new Runnable() {
                 @Override
                 public void run() {
+                    // Screens ignore onWalletChanged() unless a more specific event came first
+                    reg.listener.onConnectivityStatus(connectivity);
                     if (balanceChanged) {
                         reg.listener.onNewBalance(newBalance);
                     }
@@ -298,6 +299,30 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         return balance;
     }
 
+    /** The most that one payment could use right now; never more than {@link #getBalance()}. */
+    public Value getSpendableBalance() {
+        return backend != null ? type.value(backend.getSpendableZatoshi()) : type.value(0);
+    }
+
+    /** Coins on transparent addresses, which must be shielded before they can be spent. */
+    public Value getTransparentBalance() {
+        return backend != null ? type.value(backend.getTransparentZatoshi()) : type.value(0);
+    }
+
+    /**
+     * Moves transparent coins to the shielded balance. Blocking.
+     *
+     * @return the transaction id
+     */
+    public String shieldTransparentFunds() throws TransactionBroadcastException {
+        final ZcashBackendDelegate b = requireBackend();
+        return await(new BackendCall() {
+            @Override public void start(ZcashBackendDelegate.SendCallback callback) {
+                b.shieldTransparentFunds(callback);
+            }
+        });
+    }
+
     // ---- Connection state ---------------------------------------------------
 
     @Override
@@ -310,9 +335,15 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         return backend != null && backend.isLoading();
     }
 
-    /** SDK block-scan progress, 0..100. -1 when no backend is attached. */
-    public int getSyncProgressPercent() {
-        return backend != null ? backend.getSyncProgressPercent() : -1;
+    /** SDK block-scan progress in tenths of a percent, 0..1000. -1 when no backend is attached. */
+    public int getSyncProgressTenths() {
+        return backend != null ? backend.getSyncProgressTenths() : -1;
+    }
+
+    /** See {@link ZcashBackendDelegate#rescanFrom(long)}. */
+    public void rescanFrom(long epochSeconds) {
+        if (backend == null) throw new IllegalStateException("Zcash isn't running yet.");
+        backend.rescanFrom(epochSeconds);
     }
 
     @Override
@@ -327,83 +358,106 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
 
     // ---- Transactions -------------------------------------------------------
 
-    @Override
-    public boolean broadcastTxSync(AbstractTransaction tx) throws TransactionBroadcastException {
-        if (!(tx instanceof ZcashSdkTransaction)) {
-            throw new TransactionBroadcastException("Expected ZcashSdkTransaction");
-        }
+    private interface BackendCall {
+        void start(ZcashBackendDelegate.SendCallback callback);
+    }
+
+    private ZcashBackendDelegate requireBackend() throws TransactionBroadcastException {
         if (backend == null) {
-            throw new TransactionBroadcastException("ZEC backend not initialized — wallet not yet synced");
+            throw new TransactionBroadcastException("Zcash isn't running yet. Wait for it to sync.");
         }
-        ZcashSdkTransaction zecTx = (ZcashSdkTransaction) tx;
-        String recipient = zecTx.getToAddressStr();
-        long zatoshi = zecTx.getValueZatoshi();
-        if (recipient == null || recipient.isEmpty()) {
-            throw new TransactionBroadcastException("No destination address in send request");
-        }
+        return backend;
+    }
 
+    /** Runs a backend call and waits for its transaction id. */
+    private static String await(BackendCall call) throws TransactionBroadcastException {
         final CountDownLatch latch = new CountDownLatch(1);
-        final String[] resultTxId = {null};
-        final Exception[] resultError = {null};
-
-        backend.sendTo(recipient, zatoshi, null, new ZcashBackendDelegate.SendCallback() {
+        final AtomicReference<String> txId = new AtomicReference<>();
+        final AtomicReference<Exception> error = new AtomicReference<>();
+        call.start(new ZcashBackendDelegate.SendCallback() {
             @Override
-            public void onSuccess(String txId) {
-                resultTxId[0] = txId;
+            public void onSuccess(String id) {
+                txId.set(id);
                 latch.countDown();
             }
             @Override
             public void onError(Exception e) {
-                resultError[0] = e;
+                error.set(e);
                 latch.countDown();
             }
         });
-
         try {
-            boolean completed = latch.await(120, TimeUnit.SECONDS);
-            if (!completed) {
-                throw new TransactionBroadcastException("ZEC send timed out after 120 seconds");
+            if (!latch.await(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                // It may still go out, so never suggest a retry before checking
+                throw new TransactionBroadcastException("Zcash is still working on this payment. "
+                        + "Check the transaction list before you send it again.");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new TransactionBroadcastException("ZEC send interrupted");
+            throw new TransactionBroadcastException("Interrupted while sending. "
+                    + "Check the transaction list before you send it again.");
         }
+        if (error.get() != null) {
+            throw new TransactionBroadcastException(error.get().getMessage());
+        }
+        return txId.get();
+    }
 
-        if (resultError[0] != null) {
-            throw new TransactionBroadcastException(resultError[0].getMessage());
+    private void startSend(ZcashBackendDelegate b, AbstractTransaction tx,
+                           ZcashBackendDelegate.SendCallback callback)
+            throws TransactionBroadcastException {
+        if (!(tx instanceof ZcashSdkTransaction)) {
+            throw new TransactionBroadcastException("Expected ZcashSdkTransaction");
         }
-        // Remove the placeholder pending tx — the real tx will appear via sync
-        txMap.remove(zecTx.getHash());
+        ZcashSdkTransaction zecTx = (ZcashSdkTransaction) tx;
+        String recipient = zecTx.getToAddressStr();
+        if (recipient == null || recipient.isEmpty()) {
+            throw new TransactionBroadcastException("No destination address in send request");
+        }
+        b.sendTo(recipient, zecTx.getValueZatoshi(), null, callback);
+    }
+
+    /** Lists a sent payment until the backend reports it. */
+    private void onSent(ZcashSdkTransaction request, String txId) {
+        ZcashSdkTransaction sent = new ZcashSdkTransaction(type, txId, request.getValueZatoshi(),
+                request.getFeeZatoshi(), System.currentTimeMillis() / 1000L, -1, false,
+                request.getToAddressStr());
+        txMap.put(sent.getHash(), sent);
+        notifyBackendUpdated();
+    }
+
+    @Override
+    public boolean broadcastTxSync(final AbstractTransaction tx) throws TransactionBroadcastException {
+        final ZcashBackendDelegate b = requireBackend();
+        String txId = await(new BackendCall() {
+            @Override public void start(ZcashBackendDelegate.SendCallback callback) {
+                try {
+                    startSend(b, tx, callback);
+                } catch (TransactionBroadcastException e) {
+                    callback.onError(e);
+                }
+            }
+        });
+        onSent((ZcashSdkTransaction) tx, txId);
         return true;
     }
 
     @Override
-    public void broadcastTx(AbstractTransaction tx) throws TransactionBroadcastException {
-        if (!(tx instanceof ZcashSdkTransaction)) {
-            throw new TransactionBroadcastException("Expected ZcashSdkTransaction");
-        }
-        if (backend == null) {
-            throw new TransactionBroadcastException("ZEC backend not initialized — wallet not yet synced");
-        }
-        final ZcashSdkTransaction zecTx = (ZcashSdkTransaction) tx;
-        String recipient = zecTx.getToAddressStr();
-        long zatoshi = zecTx.getValueZatoshi();
-        if (recipient == null || recipient.isEmpty()) {
-            throw new TransactionBroadcastException("No destination address in send request");
-        }
-
-        backend.sendTo(recipient, zatoshi, null, new ZcashBackendDelegate.SendCallback() {
+    public void broadcastTx(final AbstractTransaction tx) throws TransactionBroadcastException {
+        startSend(requireBackend(), tx, new ZcashBackendDelegate.SendCallback() {
             @Override
             public void onSuccess(String txId) {
-                // Remove the placeholder; the confirmed tx will appear via the sync loop
-                txMap.remove(zecTx.getHash());
-                if (wallet != null) wallet.saveLater();
+                onSent((ZcashSdkTransaction) tx, txId);
             }
             @Override
             public void onError(Exception e) {
-                // Mark the placeholder as failed by removing it;
-                // the UI will see the balance unchanged and can retry
-                txMap.remove(zecTx.getHash());
+                for (final ListenerRegistration reg : listeners) {
+                    reg.executor.execute(new Runnable() {
+                        @Override public void run() {
+                            reg.listener.onTransactionBroadcastFailure(ZcashSdkWallet.this, tx);
+                        }
+                    });
+                }
             }
         });
     }
@@ -411,28 +465,18 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
     @Override
     @Nullable
     public ZcashSdkTransaction getTransaction(String txId) {
-        for (Map.Entry<Sha256Hash, ZcashSdkTransaction> e : txMap.entrySet()) {
-            if (e.getValue().getHashAsString().equals(txId)) return e.getValue();
+        for (ZcashSdkTransaction tx : getTransactions().values()) {
+            if (tx.getHashAsString().equals(txId)) return tx;
         }
         return null;
     }
 
     @Override
     public Map<Sha256Hash, ZcashSdkTransaction> getPendingTransactions() {
-        // Local pending sends + any pending entries from the backend
         Map<Sha256Hash, ZcashSdkTransaction> pending = new HashMap<>();
-        for (Map.Entry<Sha256Hash, ZcashSdkTransaction> e : txMap.entrySet()) {
-            if (e.getValue().getConfidenceType()
-                    == org.bitcoinj.core.TransactionConfidence.ConfidenceType.PENDING) {
+        for (Map.Entry<Sha256Hash, ZcashSdkTransaction> e : getTransactions().entrySet()) {
+            if (e.getValue().getConfidenceType() == ConfidenceType.PENDING) {
                 pending.put(e.getKey(), e.getValue());
-            }
-        }
-        if (backend != null) {
-            for (ZcashSdkTransaction tx : backend.getTransactions()) {
-                if (tx.getConfidenceType()
-                        == org.bitcoinj.core.TransactionConfidence.ConfidenceType.PENDING) {
-                    pending.put(tx.getHash(), tx);
-                }
             }
         }
         return Collections.unmodifiableMap(pending);
@@ -444,15 +488,11 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
             List<ZcashSdkTransaction> backendTxs = backend.getTransactions();
             // LinkedHashMap preserves insertion order (newest-first from backend)
             Map<Sha256Hash, ZcashSdkTransaction> result = new LinkedHashMap<>();
-            for (ZcashSdkTransaction tx : backendTxs) {
-                result.put(tx.getHash(), tx);
-            }
-            // Overlay any locally-pending sends not yet seen by the synchronizer
-            for (Map.Entry<Sha256Hash, ZcashSdkTransaction> e : txMap.entrySet()) {
-                if (!result.containsKey(e.getKey())) {
-                    result.put(e.getKey(), e.getValue());
-                }
-            }
+            Set<Sha256Hash> known = new HashSet<>();
+            for (ZcashSdkTransaction tx : backendTxs) known.add(tx.getHash());
+            txMap.keySet().removeAll(known);
+            result.putAll(txMap);
+            for (ZcashSdkTransaction tx : backendTxs) result.put(tx.getHash(), tx);
             return Collections.unmodifiableMap(result);
         }
         return Collections.unmodifiableMap(txMap);
@@ -560,17 +600,21 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
 
     // ---- Send/Sign ----------------------------------------------------------
 
+    /**
+     * "Send all": everything that can be spent now, less the exact fee. Blocking.
+     * Coins that aren't confirmed or shielded yet stay in the wallet.
+     */
     @Override
     public SendRequest getEmptyWalletRequest(AbstractAddress destination)
             throws WalletAccountException {
-        // "Send all" maps to sending the full spendable balance minus a conservative margin
-        // that covers the exact ZIP-317 fee the SDK will compute at proposal time.
-        long spendable = getBalance().getValue();
-        long fee = SEND_ALL_FEE_MARGIN;
-        if (spendable <= fee) {
-            throw new WalletAccountException("Insufficient balance to cover the minimum fee");
+        checkCanSpend(1);
+        long amount;
+        try {
+            amount = backend.estimateMaxSendable(destination.toString());
+        } catch (Exception e) {
+            throw new WalletAccountException(e.getMessage());
         }
-        return getSendToRequest(destination, type.value(spendable - fee));
+        return getSendToRequest(destination, type.value(amount));
     }
 
     @Override
@@ -578,48 +622,76 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
             throws WalletAccountException {
         if (backend == null) {
             throw new WalletAccountException(
-                    "ZEC wallet is not synced yet — please wait for synchronization to complete");
+                    "Zcash isn't running yet. Wait for it to sync.");
         }
         if (amount == null || amount.getValue() <= 0) {
             throw new WalletAccountException("Send amount must be greater than zero");
         }
-        // Generate a unique 64-char hex ID for this pending send so the placeholder can be
-        // tracked in txMap independently of any real txId returned by the SDK.
-        byte[] randBytes = new byte[32];
-        new java.security.SecureRandom().nextBytes(randBytes);
-        StringBuilder pendingId = new StringBuilder(64);
-        for (byte b : randBytes) pendingId.append(String.format("%02x", b));
-
-        ZcashSdkTransaction pendingTx = new ZcashSdkTransaction(
+        // This only describes the payment. It gets a transaction id once it is sent.
+        return new ZcashSendRequest(type, new ZcashSdkTransaction(
                 type,
-                pendingId.toString(),
+                null,
                 amount.getValue(),
-                ZIP317_STANDARD_FEE,              // ZIP-317 conventional fee estimate in zatoshi
+                0,
                 System.currentTimeMillis() / 1000L, // getTimestamp() convention is epoch SECONDS
                 -1,                              // not yet mined
                 false,                           // outgoing
-                destination.toString());
-
-        txMap.put(pendingTx.getHash(), pendingTx);
-
-        ZcashSendRequest req = new ZcashSendRequest(type, pendingTx);
-        return req;
+                destination.toString()));
     }
 
+    /** Fails with a message that says why when {@code amount} can't be spent now. */
+    private void checkCanSpend(long amount) throws WalletAccountException {
+        if (backend == null) {
+            throw new WalletAccountException("Zcash isn't running yet. Wait for it to sync.");
+        }
+        long spendable = backend.getSpendableZatoshi();
+        if (amount <= spendable) return;
+        long transparent = backend.getTransparentZatoshi();
+        StringBuilder message = new StringBuilder("You can spend ")
+                .append(type.value(spendable).toFriendlyString()).append(" now.");
+        if (transparent > 0) {
+            message.append(" Another ").append(type.value(transparent).toFriendlyString())
+                    .append(" is on your transparent address. Choose \"Shield transparent ZEC\"")
+                    .append(" in the menu to make it spendable.");
+        } else if (backend.getBalanceZatoshi() > spendable) {
+            message.append(" The rest is waiting for confirmations, or is in another account.");
+        }
+        throw new WalletAccountException(message.toString());
+    }
+
+    /** Works out the exact fee, and checks the password when the payment is about to be sent. */
     @Override
     public void completeTransaction(SendRequest request) throws WalletAccountException {
-        // Validate balance (the SDK will enforce this again during proposal, but fail fast here)
-        if (request.tx instanceof ZcashSdkTransaction) {
-            ZcashSdkTransaction zecTx = (ZcashSdkTransaction) request.tx;
-            long required = zecTx.getValueZatoshi() + ZIP317_STANDARD_FEE; // amount + ZIP-317 fee
-            long available = getBalance().getValue();
-            if (available < required) {
-                throw new WalletAccountException(String.format(
-                        "Insufficient balance: need %d zatoshi, have %d zatoshi",
-                        required, available));
-            }
+        if (!(request.tx instanceof ZcashSdkTransaction)) {
+            throw new WalletAccountException("Expected ZcashSdkTransaction");
         }
-        // No UTXO selection or fee calculation needed — the SDK handles all of this
+        ZcashSdkTransaction zecTx = (ZcashSdkTransaction) request.tx;
+        if (request.signTransaction) checkPassword(request.aesKey);
+        checkCanSpend(zecTx.getValueZatoshi());
+        try {
+            zecTx.setFeeZatoshi(
+                    backend.estimateFee(zecTx.getToAddressStr(), zecTx.getValueZatoshi()));
+        } catch (Exception e) {
+            throw new WalletAccountException(e.getMessage());
+        }
+    }
+
+    /**
+     * The backend signs with a seed that is already in memory, so an encrypted wallet has to
+     * check the password itself before each payment.
+     */
+    public void checkPassword(@Nullable KeyParameter aesKey) throws WalletAccountException {
+        if (wallet == null || !wallet.isEncrypted()) return;
+        if (aesKey == null) throw new KeyCrypterException("A password is required to send");
+        byte[] seed;
+        try {
+            seed = wallet.getSeedBytes(aesKey);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            // A wrong key can by chance decrypt to text that isn't a recovery phrase
+            throw new KeyCrypterException("Wrong password", e);
+        }
+        if (seed == null) throw new WalletAccountException("This wallet has no recovery phrase");
+        Arrays.fill(seed, (byte) 0);
     }
 
     @Override

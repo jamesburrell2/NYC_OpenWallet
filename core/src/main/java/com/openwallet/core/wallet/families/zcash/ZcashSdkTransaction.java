@@ -20,6 +20,8 @@ import javax.annotation.Nullable;
 
 /**
  * Zcash SDK transaction — minimal stub populated from zcash-android-sdk data.
+ *
+ * For a sent transaction the value is what the recipient gets, without the network fee.
  */
 public class ZcashSdkTransaction implements AbstractTransaction, Serializable {
     private static final long serialVersionUID = 1L;
@@ -27,7 +29,7 @@ public class ZcashSdkTransaction implements AbstractTransaction, Serializable {
     private final CoinType type;
     @Nullable private final String txId;
     private final long valueZatoshi;
-    private final long feeSatoshis;
+    private long feeSatoshis;
     private long timestamp;
     private final int blockHeight;
     private final boolean isIncoming;
@@ -49,7 +51,11 @@ public class ZcashSdkTransaction implements AbstractTransaction, Serializable {
         this.isIncoming = isIncoming;
         this.toAddress = toAddress;
         this.confidenceType = blockHeight > 0 ? ConfidenceType.BUILDING : ConfidenceType.PENDING;
+        this.depthInBlocks = blockHeight > 0 ? 1 : 0;
     }
+
+    /** Sets the exact fee, known once the backend has planned the payment. */
+    void setFeeZatoshi(long fee) { this.feeSatoshis = fee; }
 
     /** Sentinel used to deliver a balance update (no real txid). */
     public ZcashSdkTransaction(CoinType type, long balanceZatoshi) {
@@ -70,6 +76,8 @@ public class ZcashSdkTransaction implements AbstractTransaction, Serializable {
 
     /** Raw amount in zatoshi (always positive; see {@link #getValue} for sign). */
     public long getValueZatoshi() { return valueZatoshi; }
+
+    public long getFeeZatoshi() { return feeSatoshis; }
 
     /** Destination address for outgoing transactions; null for incoming. */
     @Nullable public String getToAddressStr() { return toAddress; }
@@ -114,7 +122,7 @@ public class ZcashSdkTransaction implements AbstractTransaction, Serializable {
     @Override
     public Value getValue(AbstractWallet wallet) {
         // Positive = received, negative = sent (mirroring the convention in other wallets)
-        return type.value(isIncoming ? valueZatoshi : -valueZatoshi);
+        return type.value(isIncoming ? valueZatoshi : -(valueZatoshi + feeSatoshis));
     }
 
     @Override @Nullable public Value getFee() { return feeSatoshis > 0 ? type.value(feeSatoshis) : null; }

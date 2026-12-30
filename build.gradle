@@ -6,8 +6,8 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.3.0'
-        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.8.22'
+        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.20'
 //        classpath 'org.robolectric:robolectric-gradle-plugin:0.11.+'
 
         // NOTE: Do not place your application dependencies here; they belong
@@ -17,6 +17,11 @@ buildscript {
 
 allprojects {
     repositories {
+        // The Zcash SDK, built from source. See libs/zcash-sdk/README.md.
+        exclusiveContent {
+            forRepository { maven { url "$rootDir/libs/zcash-sdk/maven" } }
+            filter { includeGroup "rocks.zec.android" }
+        }
         google()
         mavenCentral()
     }

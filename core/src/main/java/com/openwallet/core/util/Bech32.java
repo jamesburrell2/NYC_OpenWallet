@@ -35,6 +35,23 @@ public final class Bech32 {
         }
     }
 
+    /**
+     * Checks the prefix, character set and checksum of a lower-case bech32 or bech32m string that
+     * isn't a witness program, such as a Zcash address. These can be longer than 90 characters.
+     */
+    public static boolean hasValidChecksum(String bech, String expectedHrp, Variant variant) {
+        String prefix = expectedHrp + '1';
+        if (!bech.startsWith(prefix) || bech.length() < prefix.length() + 6) return false;
+        byte[] data = new byte[bech.length() - prefix.length()];
+        for (int i = 0; i < data.length; i++) {
+            char c = bech.charAt(prefix.length() + i);
+            if (c >= 128 || CHARSET_REV[c] == -1) return false;
+            data[i] = (byte) CHARSET_REV[c];
+        }
+        int expected = variant == Variant.BECH32 ? BECH32_CONST : BECH32M_CONST;
+        return polymodVerify(hrpExpand(expectedHrp), data) == expected;
+    }
+
     /** Encode a witness program. witnessVersion 0 → bech32, 1+ → bech32m. */
     public static String encode(String hrp, int witnessVersion, byte[] program) {
         if (witnessVersion < 0 || witnessVersion > 16)

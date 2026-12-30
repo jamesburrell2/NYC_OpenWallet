@@ -3,7 +3,7 @@
     <string name="app_name" translatable="false">OpenWallet NYC</string>
     <!-- Balance screen sync status -->
     <string name="sync_block_height">Block %1$s</string>
-    <string name="sync_syncing_percent">Syncing %1$d%%</string>
+    <string name="sync_syncing_percent">Syncing %1$.1f%%</string>
     <string name="sync_synced">Synced</string>
     <string name="app_package" translatable="false">com.newyorkcoin.openwallet</string>
     <string name="openwallet_website" translatable="false">https://openwallet.xyz</string>
@@ -14,6 +14,15 @@
     <string name="action_edit_label">Edit label</string>
     <string name="action_empty_wallet">Use all funds</string>
     <string name="action_sweep_wallet">Sweep wallet</string>
+    <string name="action_shield_zec">Shield transparent ZEC</string>
+    <string name="shield_zec_message">%1$s is on your transparent address. This moves it to your own shielded balance, where you can spend it. It costs a small network fee and can take a few minutes.</string>
+    <string name="shield_zec_nothing">You have no transparent ZEC to shield.</string>
+    <string name="shield_zec_working">Shielding ZEC. This can take a few minutes.</string>
+    <string name="shield_zec_done">Shielding sent. You can spend this ZEC after it confirms.</string>
+    <string name="action_zec_scan_start">Zcash scan start date</string>
+    <string name="zec_scan_start_message">A restored wallet looks through every Zcash block since 2018, which can take hours and use several gigabytes of data. If you know when you first received Zcash in this wallet, choose that date or a little earlier.\n\nZcash is then scanned again from that date. Coins you received before it won\'t show until you choose an earlier date. Your funds aren\'t affected.</string>
+    <string name="zec_scan_start_choose">Choose date</string>
+    <string name="zec_scan_start_done">Scanning Zcash again from the new date</string>
     <string name="action_unspent_outputs">Unspent Outputs</string>
     <string name="unspent_outputs_title">Unspent Outputs</string>
     <string name="unspent_outputs_empty">No unspent outputs</string>
