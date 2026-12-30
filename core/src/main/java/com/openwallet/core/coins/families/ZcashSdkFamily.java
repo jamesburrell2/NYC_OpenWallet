@@ -21,7 +21,7 @@ public abstract class ZcashSdkFamily extends CoinType {
     /** Generous bound on untrusted input; today's addresses are at most a few hundred characters. */
     private static final int MAX_UNIFIED_LENGTH = 2048;
 
-    private boolean isTransparent(String addr) {
+    protected final boolean isTransparent(String addr) {
         if (addr.length() != 35) return false;
         try {
             int version = ZcashAddress.fromString(addr).getVersion();

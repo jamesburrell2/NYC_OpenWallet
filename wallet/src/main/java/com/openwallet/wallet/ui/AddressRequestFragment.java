@@ -270,7 +270,7 @@ public class AddressRequestFragment extends WalletFragment {
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
                 @Override public void afterTextChanged(Editable s) { updateView(); }
             });
-        } else if (account instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
+        } else if (account.getCoinType().equals(com.openwallet.core.coins.ZcashMain.get())) {
             // Zcash: Unified / Transparent / Shielded selector. Reuses the SegWit tab
             // strip styling; buttons for address types the SDK hasn't derived yet are
             // disabled and re-enabled by updateView() once sync starts.
@@ -453,6 +453,8 @@ public class AddressRequestFragment extends WalletFragment {
                 customPathRow.setVisibility(View.GONE);
                 derivationPathView.setVisibility(View.GONE);
             }
+        } else if (account.getCoinType().equals(com.openwallet.core.coins.YcashMain.get())) {
+            receiveAddress = account.getReceiveAddress();
         } else if (account instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
             com.openwallet.core.wallet.families.zcash.ZcashSdkWallet zec =
                     (com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) account;

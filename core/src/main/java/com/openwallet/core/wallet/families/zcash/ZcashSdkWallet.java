@@ -364,7 +364,7 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
 
     private ZcashBackendDelegate requireBackend() throws TransactionBroadcastException {
         if (backend == null) {
-            throw new TransactionBroadcastException("Zcash isn't running yet. Wait for it to sync.");
+            throw new TransactionBroadcastException(type.getName() + " isn't running yet. Wait for it to sync.");
         }
         return backend;
     }
@@ -389,7 +389,7 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         try {
             if (!latch.await(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 // It may still go out, so never suggest a retry before checking
-                throw new TransactionBroadcastException("Zcash is still working on this payment. "
+                throw new TransactionBroadcastException("The wallet is still working on this payment. "
                         + "Check the transaction list before you send it again.");
             }
         } catch (InterruptedException e) {
@@ -622,7 +622,7 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
             throws WalletAccountException {
         if (backend == null) {
             throw new WalletAccountException(
-                    "Zcash isn't running yet. Wait for it to sync.");
+                    type.getName() + " isn't running yet. Wait for it to sync.");
         }
         if (amount == null || amount.getValue() <= 0) {
             throw new WalletAccountException("Send amount must be greater than zero");
@@ -642,7 +642,7 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
     /** Fails with a message that says why when {@code amount} can't be spent now. */
     private void checkCanSpend(long amount) throws WalletAccountException {
         if (backend == null) {
-            throw new WalletAccountException("Zcash isn't running yet. Wait for it to sync.");
+            throw new WalletAccountException(type.getName() + " isn't running yet. Wait for it to sync.");
         }
         long spendable = backend.getSpendableZatoshi();
         if (amount <= spendable) return;
