@@ -1630,7 +1630,7 @@ abstract public class TransactionWatcherWallet extends AbstractWallet<BitTransac
                     List<TransactionOutput> outputs = tx.getOutputs();
                     for (int i = 0; i < outputs.size(); i++) {
                         TransactionOutput output = outputs.get(i);
-                        if (output.isMineOrWatched(this)) {
+                        if (isOutputMine(output)) {
                             OutPointOutput outPointOutput = new OutPointOutput(tx, i);
                             utxoSet.put(outPointOutput.getOutPoint(), outPointOutput);
                         }

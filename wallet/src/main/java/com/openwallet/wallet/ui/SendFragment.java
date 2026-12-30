@@ -49,6 +49,7 @@ import com.openwallet.core.uri.CoinURIParseException;
 import com.openwallet.core.util.ExchangeRate;
 import com.openwallet.core.util.GenericUtils;
 import com.openwallet.core.wallet.AbstractAddress;
+import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 import com.openwallet.core.wallet.WalletAccount;
 import com.openwallet.core.wallet.WalletPocketHD;
 import com.openwallet.wallet.AddressBookProvider;
@@ -500,8 +501,10 @@ public class SendFragment extends WalletFragment {
             int height = account instanceof WalletPocketHD && account.getCoinType().equals(type)
                     ? ((WalletPocketHD) account).getLastBlockSeenHeight() : -1;
             if (!type.isDestinationSafeAt(address, height)) {
-                throw new SegwitNotActiveException(
-                        getString(R.string.segwit_destination_not_active, type.getName()));
+                throw new SegwitNotActiveException(getString(
+                        address instanceof TaprootAddress && type.isSegwitActivatedAt(height)
+                                ? R.string.taproot_destination_not_supported
+                                : R.string.segwit_destination_not_active, type.getName()));
             }
         }
         this.address = address;
@@ -952,22 +955,6 @@ public class SendFragment extends WalletFragment {
 
                     // Try to fix address if needed
                     parseAddress(GenericUtils.fixAddress(input));
-                    // Block Taproot destinations (receive-only in this release)
-                    if (address != null) {
-                        try {
-                            com.openwallet.core.util.Bech32.DecodedBech32 decoded =
-                                    com.openwallet.core.util.Bech32.decode(address.toString());
-                            if (decoded.witnessVersion == 1) {
-                                clearAddress(false);
-                                addressError.setText(R.string.taproot_destination_not_supported);
-                                addressError.setVisibility(View.VISIBLE);
-                                updateView();
-                                return;
-                            }
-                        } catch (IllegalArgumentException ignored) {
-                            // Not a bech32 address — OK
-                        }
-                    }
                 } else {
                     // empty field should not raise error message
                     clearAddress(false);

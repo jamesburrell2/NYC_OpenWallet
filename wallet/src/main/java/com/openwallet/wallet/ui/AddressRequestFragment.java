@@ -508,50 +508,14 @@ public class AddressRequestFragment extends WalletFragment {
                 }
                 if (receiveAddress == null) receiveAddress = legacyAddr;
 
-            } else if (selectedAddressType == AddressType.LEGACY
-                    || effectiveTypes().size() == 1) {
-                receiveAddress = legacyAddr;
-                // Capture the DK for path display
-                if (effectiveTypes().size() > 1 && account instanceof WalletPocketHD) {
-                    try {
-                        byte[] hash160 = ((BitAddress) legacyAddr).getHash160();
-                        ECKey rawKey = ((WalletPocketHD) account).findKeyFromPubHash(hash160);
-                        if (rawKey instanceof DeterministicKey) displayKey = (DeterministicKey) rawKey;
-                    } catch (Exception ignored) {}
-                }
-
+            } else if (effectiveTypes().size() > 1 && account instanceof WalletPocketHD) {
+                // Only offer an address that this account watches, or a payment to it wouldn't show
+                WalletPocketHD pocketHD = (WalletPocketHD) account;
+                receiveAddress = pocketHD.getReceiveAddress(selectedAddressType);
+                displayKey = pocketHD.getReceiveKey(selectedAddressType);
+                if (receiveAddress == null) receiveAddress = legacyAddr;
             } else {
-                // NATIVE_SEGWIT (BIP84) or COMPATIBLE (BIP49): derive from proper purpose path
-                receiveAddress = legacyAddr; // default fallback
-                if (account instanceof WalletPocketHD && walletApplication != null) {
-                    WalletPocketHD pocketHD = (WalletPocketHD) account;
-                    Wallet wallet = walletApplication.getWallet();
-                    if (wallet != null) {
-                        int accountIndex = pocketHD.getAccountIndex();
-                        List<ChildNumber> accountPath = (selectedAddressType == AddressType.NATIVE_SEGWIT)
-                                ? type.getBip84Path(accountIndex)
-                                : type.getBip49Path(accountIndex);
-                        List<ChildNumber> fullPath = new ArrayList<>(accountPath);
-                        fullPath.add(new ChildNumber(0, false)); // external chain
-                        fullPath.add(new ChildNumber(0, false)); // address index 0
-                        displayKey = wallet.deriveKeyAtFullPath(fullPath);
-                        if (displayKey != null) {
-                            try {
-                                receiveAddress = type.addressFromKey(displayKey, selectedAddressType);
-                            } catch (Exception e) {
-                                displayKey = null;
-                            }
-                        }
-                    }
-                    if (displayKey == null) {
-                        // Fallback for encrypted wallets: re-encode the BIP44 key
-                        try {
-                            byte[] hash160 = ((BitAddress) legacyAddr).getHash160();
-                            ECKey key = ((WalletPocketHD) account).findKeyFromPubHash(hash160);
-                            if (key != null) receiveAddress = type.addressFromKey(key, selectedAddressType);
-                        } catch (Exception ignored) {}
-                    }
-                }
+                receiveAddress = legacyAddr;
             }
         }
 

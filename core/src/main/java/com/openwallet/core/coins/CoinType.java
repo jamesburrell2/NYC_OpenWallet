@@ -4,6 +4,7 @@ package com.openwallet.core.coins;
 import com.openwallet.core.coins.families.Families;
 import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.messages.MessageFactory;
+import com.openwallet.core.util.BitAddressUtils;
 import com.openwallet.core.util.MonetaryFormat;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
@@ -52,6 +53,9 @@ abstract public class CoinType extends NetworkParameters implements ValueType, S
     protected Set<AddressType> supportedAddressTypes =
             Collections.unmodifiableSet(EnumSet.of(AddressType.LEGACY));
     protected String bech32Hrp = null;
+    /** Set only for coins whose network is known to enforce Taproot; until then anyone could
+     *  spend coins sent to a Taproot address. */
+    protected boolean taprootActive = false;
     /** Block height at which SegWit activates on this coin's network.
      *  0 means already active (the default for coins that shipped with SegWit). */
     /** Value of {@link #segwitActivationHeight} for a coin whose SegWit activation has no known height yet. */
@@ -148,11 +152,12 @@ abstract public class CoinType extends NetworkParameters implements ValueType, S
         return segwitActivationHeight <= 0 || (height >= 0 && height >= segwitActivationHeight);
     }
 
-    /** False for a SegWit (bech32) address while SegWit isn't active at the given height: until
+    /** False for a bech32 address while SegWit (or Taproot, for its addresses) isn't active at the given height: until
      *  miners enforce it, anyone could spend coins sent there. */
     public boolean isDestinationSafeAt(AbstractAddress address, int height) {
-        boolean bech32 = address instanceof SegwitAddress || address instanceof TaprootAddress;
-        return !bech32 || isSegwitActivatedAt(height);
+        if (!BitAddressUtils.isWitnessAddress(address)) return true;
+        if (address instanceof TaprootAddress && !taprootActive) return false;
+        return isSegwitActivatedAt(height);
     }
 
     /** Static "already active" check for paths with no synced height (e.g. add-coin). */

@@ -226,7 +226,7 @@ public class TransactionCreator {
                 if (txIn.getConnectedOutput() == null) continue;
                 Script scriptPubKey = txIn.getConnectedOutput().getScriptPubKey();
                 byte[] prog = scriptPubKey.getProgram();
-                boolean isNativeP2WPKH = prog.length == 22 && (prog[0] & 0xFF) == 0x00 && (prog[1] & 0xFF) == 0x14;
+                boolean isNativeP2WPKH = isP2wpkh(prog);
                 boolean isP2SH = scriptPubKey.isPayToScriptHash();
 
                 if (!isNativeP2WPKH && !isP2SH) continue;
@@ -307,7 +307,25 @@ public class TransactionCreator {
             }
 
             // resolve missing sigs if any
-            new MissingSigResolutionSigner(req.missingSigsMode).signInputs(proposal, maybeDecryptingKeyBag);
+            // This signer fails on an empty input script, which is what a signed native SegWit input
+            // has, so give those a placeholder while it checks the others.
+            List<TransactionInput> emptyScriptInputs = new ArrayList<>();
+            for (int i : segwitInputs) {
+                TransactionInput txIn = tx.getInput(i);
+                if (txIn.getScriptBytes().length == 0) {
+                    emptyScriptInputs.add(txIn);
+                    txIn.setScriptSig(new org.bitcoinj.script.ScriptBuilder()
+                            .data(witnessData.get(i)[1]).build());
+                }
+            }
+            try {
+                new MissingSigResolutionSigner(req.missingSigsMode)
+                        .signInputs(proposal, maybeDecryptingKeyBag);
+            } finally {
+                for (TransactionInput txIn : emptyScriptInputs) {
+                    txIn.setScriptSig(new org.bitcoinj.script.ScriptBuilder().build());
+                }
+            }
         } finally {
             lock.unlock();
         }
@@ -593,6 +611,10 @@ public class TransactionCreator {
         return minNonDust.compareTo(output.getValue()) <= 0;
     }
 
+    private static boolean isP2wpkh(byte[] script) {
+        return script.length == 22 && script[0] == 0x00 && script[1] == 0x14;
+    }
+
     private int estimateBytesForSigning(CoinSelection selection) {
         int size = 0;
         for (OutPointOutput utxo : selection.gathered) {
@@ -601,6 +623,11 @@ public class TransactionCreator {
                 Script script = output.getScriptPubKey();
                 ECKey key = null;
                 Script redeemScript = null;
+                if (isP2wpkh(script.getProgram())) {
+                    // The witness (signature + key) is about 108 bytes; bitcoinj can't size it
+                    size += 108;
+                    continue;
+                }
                 if (script.isSentToAddress()) {
                     key = account.findKeyFromPubHash(script.getPubKeyHash());
                     if (key == null) {
@@ -663,7 +690,7 @@ public class TransactionCreator {
     }
 
     /** BIP143 sighash for P2WPKH input. scriptCode = P2PKH script over pubKeyHash. */
-    private static byte[] bip143Sighash(Transaction tx, int inputIndex,
+    static byte[] bip143Sighash(Transaction tx, int inputIndex,
                                          byte[] pubKeyHash, long valueInSatoshis) {
         try {
             // scriptCode: varint(25) OP_DUP OP_HASH160 PUSH20 <pubKeyHash> OP_EQUALVERIFY OP_CHECKSIG

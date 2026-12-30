@@ -30,6 +30,7 @@ public class LitecoinMain extends BitFamily {
         softDustPolicy = SoftDustPolicy.BASE_FEE_FOR_EACH_SOFT_DUST_TXO;
         signedMessageHeader = toBytes("Litecoin Signed Message:\n");
         bech32Hrp = "ltc";
+        taprootActive = true;
         supportedAddressTypes = Collections.unmodifiableSet(EnumSet.of(
                 AddressType.LEGACY,
                 AddressType.COMPATIBLE,

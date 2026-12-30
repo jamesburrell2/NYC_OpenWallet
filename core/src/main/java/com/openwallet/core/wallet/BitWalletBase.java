@@ -24,6 +24,7 @@ import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitSendRequest;
 import com.openwallet.core.wallet.families.bitcoin.SegwitAddress;
+import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 
 import org.bitcoinj.core.ECKey;
 import org.bitcoinj.core.InsufficientMoneyException;
@@ -41,6 +42,7 @@ import static com.openwallet.core.Preconditions.checkNotNull;
 import static com.openwallet.core.Preconditions.checkState;
 import static com.openwallet.core.util.BitAddressUtils.getHash160;
 import static com.openwallet.core.util.BitAddressUtils.isP2SHAddress;
+import static com.openwallet.core.util.BitAddressUtils.isWitnessAddress;
 
 /**
  * @author John L. Jegutanis
@@ -110,6 +112,8 @@ abstract public class BitWalletBase extends TransactionWatcherWallet implements 
         if (address instanceof SegwitAddress) {
             return isPubKeyHashMine(((SegwitAddress) address).getHash160());
         }
+        // The wallet never holds coins on P2WSH or Taproot addresses
+        if (isWitnessAddress(address)) return false;
         return isP2SHAddress(address) ?
                 isPayToScriptHashMine(getHash160(address)) :
                 isPubKeyHashMine(getHash160(address));
@@ -180,21 +184,28 @@ abstract public class BitWalletBase extends TransactionWatcherWallet implements 
     public SendRequest getEmptyWalletRequest(AbstractAddress destination)
             throws WalletAccountException {
         checkAddress(destination);
-        return BitSendRequest.emptyWallet((BitAddress) destination);
+        return BitSendRequest.emptyWallet(destination);
     }
 
     @Override
     public SendRequest getSendToRequest(AbstractAddress destination, Value amount)
             throws WalletAccountException {
         checkAddress(destination);
-        return BitSendRequest.to((BitAddress) destination, amount);
+        return BitSendRequest.to(destination, amount);
     }
 
     private void checkAddress(AbstractAddress destination) throws WalletAccountException {
         if (!type.isDestinationSafeAt(destination, getLastBlockSeenHeight())) {
-            throw new WalletAccountException("SegWit is not active yet on " + type.getName());
+            throw new WalletAccountException((destination instanceof TaprootAddress ? "Taproot" : "SegWit")
+                    + " is not active yet on " + type.getName());
         }
-        if (!(destination instanceof BitAddress)) {
+        if (isWitnessAddress(destination)) {
+            // The same script would be valid on another chain, so never pay another coin's address
+            if (!destination.getType().equals(type)) {
+                throw new WalletAccountException("Address is for " + destination.getType().getName()
+                        + ", not " + type.getName());
+            }
+        } else if (!(destination instanceof BitAddress)) {
             throw new WalletAccountException("Incompatible address" +
                     destination.getClass().getName() + ", expected " + BitAddress.class.getName());
         }
