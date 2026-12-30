@@ -1,12 +1,12 @@
 3a4c76f01659314c1a6bf58e9a9327e376b390e2319430db03cff8d0e15bee90  maven/rocks/zec/android/lightwallet-client/5.0.0-openwallet.1/lightwallet-client-5.0.0-openwallet.1.aar
 b26e8bcb3aa8dafb7fff55fd4b92541d00fb9ba522fe402b45192b7be3b299ac  maven/rocks/zec/android/lightwallet-client/5.0.0-openwallet.1/lightwallet-client-5.0.0-openwallet.1.module
 2adc619cd09795f3c27baccd18dcecf6219f2ef6b7c588432b2ff87374a1d8dc  maven/rocks/zec/android/lightwallet-client/5.0.0-openwallet.1/lightwallet-client-5.0.0-openwallet.1.pom
-058f3eac73d149e454fc01ac99948bcd59a277399c838e5de1e385b2b946911f  maven/rocks/zec/android/lightwallet-client/maven-metadata-local.xml
+b60f6c20779714e2d6fdc3e09b5a57cac873377e7f1a228b93afbc860f75f1fc  maven/rocks/zec/android/lightwallet-client/maven-metadata-local.xml
 063281cfa499de09ee82a9c13e6e165d311e3f4c2f9049f12ef26c6f44959701  maven/rocks/zec/android/zcash-android-backend/5.0.0-openwallet.1/zcash-android-backend-5.0.0-openwallet.1.aar
 006378ff1aa978b9c149f3af676611b4778ed09b82f22a3d09f9f7d81b7f65f1  maven/rocks/zec/android/zcash-android-backend/5.0.0-openwallet.1/zcash-android-backend-5.0.0-openwallet.1.module
 328919d4554d6ec62c6bb1e65b6c4db0af2d972fbe076847beef673f377a39b1  maven/rocks/zec/android/zcash-android-backend/5.0.0-openwallet.1/zcash-android-backend-5.0.0-openwallet.1.pom
-b8fa269c4330c96eca45794db9a4ca290910f7cdf192c5b074a5d5840fa87cfd  maven/rocks/zec/android/zcash-android-backend/maven-metadata-local.xml
-df4bd4b9c6ed6468a13eb81ab89472ee7ed038362fd76e5c2903ae9360f25225  maven/rocks/zec/android/zcash-android-sdk/5.0.0-openwallet.1/zcash-android-sdk-5.0.0-openwallet.1.aar
-6b65831b7e01682622330a643fafc837f5933319df897b3e2aff5f3ae57cb7de  maven/rocks/zec/android/zcash-android-sdk/5.0.0-openwallet.1/zcash-android-sdk-5.0.0-openwallet.1.module
+9474bc0c7a75198a9a72e939f0e77024b1f159a63fcb166334429848fad88640  maven/rocks/zec/android/zcash-android-backend/maven-metadata-local.xml
+85350799b23969695c2f9ba07178ee4d8a76dbeb128634c6803f174e7d8daae9  maven/rocks/zec/android/zcash-android-sdk/5.0.0-openwallet.1/zcash-android-sdk-5.0.0-openwallet.1.aar
+e50ff2de9e62f02697f9e1debeac77c932c74e9078d236818b30c60b102aca21  maven/rocks/zec/android/zcash-android-sdk/5.0.0-openwallet.1/zcash-android-sdk-5.0.0-openwallet.1.module
 a4e5b00394993ad276fa342030ae25f8882856e1b353083207020594051ae3fc  maven/rocks/zec/android/zcash-android-sdk/5.0.0-openwallet.1/zcash-android-sdk-5.0.0-openwallet.1.pom
-e766724c57a84e9e1f9f8610436bbbe595a095d14744488eed449205e761c544  maven/rocks/zec/android/zcash-android-sdk/maven-metadata-local.xml
+876b0b4b53d6230607208c4e875b7759318389d1646df300291a52c15e24c44f  maven/rocks/zec/android/zcash-android-sdk/maven-metadata-local.xml

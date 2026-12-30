@@ -4,6 +4,8 @@
     <!-- Balance screen sync status -->
     <string name="sync_block_height">Block %1$s</string>
     <string name="sync_syncing_percent">Syncing %1$.1f%%</string>
+    <string name="sync_syncing_blocks_left">Syncing %1$.1f%%, %2$s blocks left</string>
+    <string name="sync_paused_locked">Paused. Tap here to enter your password.</string>
     <string name="sync_synced">Synced</string>
     <string name="app_package" translatable="false">com.newyorkcoin.openwallet</string>
     <string name="openwallet_website" translatable="false">https://openwallet.xyz</string>

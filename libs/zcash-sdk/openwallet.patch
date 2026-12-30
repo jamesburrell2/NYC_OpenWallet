@@ -271,10 +271,10 @@ index 04c3b202..2b9e0f35 100644
  
  BIP39_VERSION=1.0.9
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
-index 72058f05..1874f13f 100644
+index 72058f05..e9ed7788 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
 +++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
-@@ -1161,6 +1161,13 @@ class SdkSynchronizer private constructor(
+@@ -1161,6 +1161,15 @@ class SdkSynchronizer private constructor(
          since: BlockHeight
      ): Int = processor.refreshUtxos(account, since)
  
@@ -285,14 +285,16 @@ index 72058f05..1874f13f 100644
 +    ): Map<String, BlockHeight> =
 +        processor.refreshTransparentHistory(account, since, checked).also { refreshTransactions() }
 +
++    override suspend fun getUnscannedBlockCount(): Long = processor.getUnscannedBlockCount()
++
      override suspend fun getTransparentBalance(tAddr: String): Zatoshi = processor.getUtxoCacheBalance(tAddr)
  
      override suspend fun isValidShieldedAddr(address: String) = txManager.isValidShieldedAddress(address)
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt
-index 2031fe9e..e13aaf5e 100644
+index 2031fe9e..53830a4c 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt
 +++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt
-@@ -595,6 +595,23 @@ interface Synchronizer {
+@@ -595,6 +595,28 @@ interface Synchronizer {
          since: BlockHeight = network.saplingActivationHeight
      ): Int?
  
@@ -313,17 +315,28 @@ index 2031fe9e..e13aaf5e 100644
 +        checked: Map<String, BlockHeight>
 +    ): Map<String, BlockHeight>
 +
++    /**
++     * Returns how many blocks are still to be scanned.
++     */
++    suspend fun getUnscannedBlockCount(): Long
++
      /**
       * Returns the balance that the wallet knows about. This should be called after [refreshUtxos].
       */
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
-index fd577ec7..e703e5b5 100644
+index fd577ec7..34a088ed 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
 +++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
-@@ -1067,6 +1067,40 @@ class CompactBlockProcessor internal constructor(
+@@ -1067,6 +1067,46 @@ class CompactBlockProcessor internal constructor(
          }
      }
  
++    internal suspend fun getUnscannedBlockCount(): Long =
++        backend
++            .suggestScanRanges()
++            .filter { it.priority > SuggestScanRangePriority.Scanned.priority }
++            .sumOf { it.range.endInclusive.value - it.range.start.value + 1 }
++
 +    internal suspend fun refreshTransparentHistory(
 +        account: Account,
 +        since: BlockHeight,
@@ -361,7 +374,7 @@ index fd577ec7..e703e5b5 100644
      @Throws(LightWalletException.FetchUtxosException::class)
      internal suspend fun refreshUtxos(
          account: Account,
-@@ -1251,6 +1285,9 @@ class CompactBlockProcessor internal constructor(
+@@ -1251,6 +1291,9 @@ class CompactBlockProcessor internal constructor(
           */
          private const val SYNC_BATCH_SIZE = 1000
  

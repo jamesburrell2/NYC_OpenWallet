@@ -19,6 +19,7 @@ import com.openwallet.core.coins.NewYorkCoinMain;
 import com.openwallet.core.coins.PotcoinMain;
 import com.openwallet.core.coins.ReddcoinMain;
 import com.openwallet.core.coins.VertcoinMain;
+import com.openwallet.core.coins.YcashMain;
 import com.openwallet.core.coins.ZcashMain;
 import com.openwallet.core.network.CoinAddress;
 import com.openwallet.stratumj.ServerAddress;
@@ -139,7 +140,10 @@ public class Constants {
                     new ServerAddress("na.zec.rocks", 443, true),
                     new ServerAddress("eu.zec.rocks", 443, true),
                     new ServerAddress("ap.zec.rocks", 443, true),
-                    new ServerAddress("eu.zec.stardust.rest", 443, true))
+                    new ServerAddress("eu.zec.stardust.rest", 443, true)),
+            // Ycash — lightwalletd gRPC; the only public server found (checked 2026-12-30)
+            new CoinAddress(YcashMain.get(),
+                    new ServerAddress("lite.ycash.xyz", 443, true))
     );
 
     public static final HashMap<CoinType, Integer> COINS_ICONS;
@@ -160,6 +164,7 @@ public class Constants {
         COINS_ICONS.put(CoinID.VERTCOIN_MAIN.getCoinType(), R.drawable.vertcoin);
         COINS_ICONS.put(CoinID.POTCOIN_MAIN.getCoinType(), R.drawable.potcoin);
         COINS_ICONS.put(CoinID.ZCASH_MAIN.getCoinType(), R.drawable.zcash);
+        COINS_ICONS.put(CoinID.YCASH_MAIN.getCoinType(), R.drawable.ycash);
         COINS_BLOCK_EXPLORERS = new HashMap<CoinType, String>();
         COINS_BLOCK_EXPLORERS.put(CoinID.NEWYORKCOIN_MAIN.getCoinType(),
                 "https://chainz.cryptoid.info/nyc/tx.dws?%s.htm");
@@ -195,6 +200,7 @@ public class Constants {
             DigibyteMain.get(),
             DogecoinMain.get(),
             ZcashMain.get(),
+            YcashMain.get(),
             ReddcoinMain.get(),
             VertcoinMain.get(),
             BitcoinTest.get(),

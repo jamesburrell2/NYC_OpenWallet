@@ -113,6 +113,7 @@ class ZcashSdkBackendImpl(
         private const val KEY_BLOCK_TIME = "block_time_"
         private const val BLOSSOM_HEIGHT = 653_600L // blocks take 75 instead of 150 seconds since
         private const val BLOCK_TIME_TIMEOUT = 15_000L
+        private const val BLOCKS_LEFT_INTERVAL = 5_000L
 
         /** Servers asked at once. Asking all of them would show this device to more operators. */
         private const val PROBE_BATCH = 3
@@ -161,6 +162,7 @@ class ZcashSdkBackendImpl(
     @Volatile private var connected: Boolean = false
     @Volatile private var loading: Boolean = false
     @Volatile private var syncProgressTenths: Int = 0
+    @Volatile private var blocksLeft: Long = -1L
     @Volatile private var updateListener: ZcashBackendDelegate.UpdateListener? = null
     @Volatile private var lastError: String? = null
 
@@ -545,6 +547,19 @@ class ZcashSdkBackendImpl(
                     }
                 }
             } },
+            launch { collectGuarded("blocks left") {
+                sync.status.collectLatest { status ->
+                    if (status == Synchronizer.Status.SYNCED) blocksLeft = 0L
+                    while (status == Synchronizer.Status.SYNCING) {
+                        val left = sync.getUnscannedBlockCount()
+                        if (left != blocksLeft) {
+                            blocksLeft = left
+                            notifyUpdated()
+                        }
+                        delay(BLOCKS_LEFT_INTERVAL)
+                    }
+                }
+            } },
             launch { collectGuarded("accounts") {
                 sync.status.collectLatest { status ->
                     if (status == Synchronizer.Status.SYNCED) {
@@ -703,6 +718,7 @@ class ZcashSdkBackendImpl(
             .commit()
         stopSync()
         syncProgressTenths = 0
+        blocksLeft = -1L
         startSync()
         notifyUpdated()
     }
@@ -718,6 +734,7 @@ class ZcashSdkBackendImpl(
     override fun isConnected(): Boolean = connected
     override fun isLoading(): Boolean = loading
     override fun getSyncProgressTenths(): Int = syncProgressTenths
+    override fun getBlocksLeft(): Long = blocksLeft
     override fun getTransactions(): List<ZcashSdkTransaction> = cachedTransactions
 
     // ---- Sending ------------------------------------------------------------

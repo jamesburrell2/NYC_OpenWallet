@@ -31,6 +31,7 @@ public enum CoinID {
     // to Constants.SUPPORTED_COINS; auto-managed and fused into the ZEC screen.
     ZCASH_TRANSPARENT_MAIN(ZcashTransparentMain.get()),
     ZCLASSIC_MAIN(ZclassicMain.get()),
+    YCASH_MAIN(YcashMain.get()),
     BITCOIN_MAIN(BitcoinMain.get()),
     BITCOIN_TEST(BitcoinTest.get()),
     LITECOIN_MAIN(LitecoinMain.get()),

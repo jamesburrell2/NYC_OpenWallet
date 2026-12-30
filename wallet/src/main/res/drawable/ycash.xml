@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain letter mark for Ycash: red circle with a white Y. Not the official logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+        android:fillColor="#C62828"
+        android:pathData="M16,0 A16,16 0 1,1 16,32 A16,16 0 1,1 16,0 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.5,7h4.2l3.3,6.4L19.3,7h4.2l-5.6,10.2V25h-3.8v-7.8z" />
+</vector>

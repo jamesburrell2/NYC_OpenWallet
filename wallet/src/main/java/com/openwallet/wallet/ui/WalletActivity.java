@@ -256,6 +256,12 @@ final public class WalletActivity extends BaseWalletActivity implements
     /** Shown at most once per process session. */
     private static boolean zecUnlockPromptShown = false;
 
+    /** Asks for the password again, after the user declined it. */
+    void unlockForZcash() {
+        zecUnlockPromptShown = false;
+        maybePromptUnlockForZcash();
+    }
+
     /**
      * Encrypted wallets can't hand the ZEC SDK its seed without the user's password.
      * If a Zcash account exists but no seed is cached this session, ask once so sync

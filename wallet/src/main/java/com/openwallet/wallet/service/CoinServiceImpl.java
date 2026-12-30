@@ -14,6 +14,7 @@ import android.os.SystemClock;
 import android.text.format.DateUtils;
 
 import com.openwallet.core.coins.CoinType;
+import com.openwallet.core.coins.YcashMain;
 import com.openwallet.core.coins.families.ZcashSdkFamily;
 import com.openwallet.core.network.CoinAddress;
 import com.openwallet.core.network.ConnectivityHelper;
@@ -26,6 +27,7 @@ import com.openwallet.core.wallet.families.zcash.ZcashSdkWallet;
 import com.openwallet.wallet.Configuration;
 import com.openwallet.wallet.Constants;
 import com.openwallet.wallet.WalletApplication;
+import com.openwallet.wallet.YcashBackendImpl;
 import com.openwallet.wallet.ZcashSdkBackendImpl;
 import com.openwallet.wallet.util.ZecSeedCache;
 
@@ -341,10 +343,11 @@ public class CoinServiceImpl extends Service implements CoinService {
                 }
             }
 
-            ZcashSdkBackendImpl backend = new ZcashSdkBackendImpl(
-                    this, seedBytes, servers, wallet.getSeedCreationTimeSeconds());
-            zecWallet.setBackend(backend);
-            log.info("Injected ZcashSdkBackend for {}", type.getName());
+            zecWallet.setBackend(type.equals(YcashMain.get())
+                    ? new YcashBackendImpl(this, seedBytes, servers)
+                    : new ZcashSdkBackendImpl(
+                            this, seedBytes, servers, wallet.getSeedCreationTimeSeconds()));
+            log.info("Injected backend for {}", type.getName());
         }
     }
 
