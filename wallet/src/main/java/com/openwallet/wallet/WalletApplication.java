@@ -29,6 +29,7 @@ import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.Wallet;
 import com.openwallet.core.wallet.WalletAccount;
 import com.openwallet.core.wallet.WalletProtobufSerializer;
+import com.openwallet.stratumj.StratumClient;
 import com.openwallet.wallet.service.CoinService;
 import com.openwallet.wallet.service.CoinServiceImpl;
 import com.openwallet.wallet.util.Fonts;
@@ -110,6 +111,8 @@ public class WalletApplication extends Application {
                 new StrictMode.ThreadPolicy.Builder().detectAll().permitDiskReads().permitDiskWrites().penaltyLog().build());
 
         super.onCreate();
+
+        StratumClient.setCertificatePinStore(config.getCertificatePinStore());
 
         packageInfo = packageInfoFromContext(this);
         versionString = packageInfo.versionName.replace(" ", "_") + "__" +

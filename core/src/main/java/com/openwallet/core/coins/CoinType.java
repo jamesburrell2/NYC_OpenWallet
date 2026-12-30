@@ -148,6 +148,13 @@ abstract public class CoinType extends NetworkParameters implements ValueType, S
         return segwitActivationHeight <= 0 || (height >= 0 && height >= segwitActivationHeight);
     }
 
+    /** False for a SegWit (bech32) address while SegWit isn't active at the given height: until
+     *  miners enforce it, anyone could spend coins sent there. */
+    public boolean isDestinationSafeAt(AbstractAddress address, int height) {
+        boolean bech32 = address instanceof SegwitAddress || address instanceof TaprootAddress;
+        return !bech32 || isSegwitActivatedAt(height);
+    }
+
     /** Static "already active" check for paths with no synced height (e.g. add-coin). */
     public boolean isSegwitActivated() { return segwitActivationHeight <= 0; }
 

@@ -39,6 +39,7 @@ import com.openwallet.core.coins.ValueType;
 import com.openwallet.core.coins.families.NxtFamily;
 import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.exceptions.NoSuchPocketException;
+import com.openwallet.core.exceptions.SegwitNotActiveException;
 import com.openwallet.core.exchange.shapeshift.ShapeShift;
 import com.openwallet.core.exchange.shapeshift.data.ShapeShiftMarketInfo;
 import com.openwallet.core.messages.MessageFactory;
@@ -49,6 +50,7 @@ import com.openwallet.core.util.ExchangeRate;
 import com.openwallet.core.util.GenericUtils;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.WalletAccount;
+import com.openwallet.core.wallet.WalletPocketHD;
 import com.openwallet.wallet.AddressBookProvider;
 import com.openwallet.wallet.Configuration;
 import com.openwallet.wallet.Constants;
@@ -490,7 +492,18 @@ public class SendFragment extends WalletFragment {
         addressTypeCanChange = false;
     }
 
-    private void setAddress(AbstractAddress address, boolean typeCanChange) {
+    /** @throws SegwitNotActiveException for a SegWit address of a coin that doesn't enforce it yet */
+    private void setAddress(AbstractAddress address, boolean typeCanChange)
+            throws SegwitNotActiveException {
+        if (address != null) {
+            CoinType type = address.getType();
+            int height = account instanceof WalletPocketHD && account.getCoinType().equals(type)
+                    ? ((WalletPocketHD) account).getLastBlockSeenHeight() : -1;
+            if (!type.isDestinationSafeAt(address, height)) {
+                throw new SegwitNotActiveException(
+                        getString(R.string.segwit_destination_not_active, type.getName()));
+            }
+        }
         this.address = address;
         this.addressTypeCanChange = typeCanChange;
     }
@@ -701,7 +714,11 @@ public class SendFragment extends WalletFragment {
     }
 
     private void setUri(CoinURI coinUri) throws CoinURIParseException {
-        setAddress(coinUri.getAddress(), false);
+        try {
+            setAddress(coinUri.getAddress(), false);
+        } catch (SegwitNotActiveException e) {
+            throw new CoinURIParseException(e.getMessage(), e);
+        }
         if (address == null) { // TODO when going to support the payment protocol, address could be null
             throw new CoinURIParseException("missing address");
         }
@@ -960,7 +977,11 @@ public class SendFragment extends WalletFragment {
                 // could not decode address at all
                 if (!isTyping) {
                     clearAddress(false);
-                    addressError.setText(R.string.address_error);
+                    if (x instanceof SegwitNotActiveException) {
+                        addressError.setText(x.getMessage());
+                    } else {
+                        addressError.setText(R.string.address_error);
+                    }
                     addressError.setVisibility(View.VISIBLE);
                 }
             }
@@ -1015,8 +1036,15 @@ public class SendFragment extends WalletFragment {
     }
 
     public void onAddressSelected(AbstractAddress selectedAddress) {
-        setAddress(selectedAddress, true);
-        sendAmountType = selectedAddress.getType();
+        try {
+            setAddress(selectedAddress, true);
+            sendAmountType = selectedAddress.getType();
+            addressError.setVisibility(View.GONE);
+        } catch (SegwitNotActiveException e) {
+            clearAddress(false);
+            addressError.setText(e.getMessage());
+            addressError.setVisibility(View.VISIBLE);
+        }
         updateView();
     }
 

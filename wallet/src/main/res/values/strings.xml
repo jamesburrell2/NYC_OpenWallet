@@ -550,6 +550,7 @@ This disclaimer was amended for the last time on June 9th, 2017.</string>
     <string name="address_type_custom_path_expand">Custom path ▾</string>
     <string name="address_type_custom_path_collapse">Custom path ▴</string>
     <string name="taproot_receive_only_note">Taproot addresses can receive funds but cannot be spent from within this wallet yet.</string>
+    <string name="segwit_destination_not_active">SegWit is not active on %1$s yet, so this address is not safe to use. Ask for an address of the older type.</string>
     <string name="taproot_destination_not_supported">Taproot destinations are not yet supported. Use a Taproot-capable wallet to send to this address.</string>
 
 </resources>
