@@ -1,0 +1,4 @@
+# Keep the bytes exactly as they are, so that SHA256SUMS matches
+maven/** -text
+openwallet.patch -text
+SHA256SUMS text eol=lf

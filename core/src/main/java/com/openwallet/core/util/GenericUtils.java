@@ -7,6 +7,8 @@ import com.openwallet.core.coins.Value;
 import com.openwallet.core.coins.ValueType;
 import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.coins.ZcashAddress;
+import com.openwallet.core.coins.families.ZcashSdkFamily;
+import com.openwallet.core.wallet.families.zcash.ZcashSdkAddress;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.BitAddress;
 import com.openwallet.core.wallet.families.nxt.NxtAddress;
@@ -48,7 +50,7 @@ public class GenericUtils {
         } else if (address instanceof BitAddress) {
             return addressSplitToGroupsMultiline((BitAddress) address);
         } else if (address instanceof ZcashAddress
-                || address instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkAddress) {
+                || address instanceof ZcashSdkAddress) {
             String s = address.toString();
             int mid = s.length() / 2;
             return s.substring(0, mid) + "\n" + s.substring(mid);
@@ -103,6 +105,8 @@ public class GenericUtils {
             return address.toString(); // bech32 already has natural grouping; no-op split
         } else if (address instanceof BitAddress) {
             return addressSplitToGroups((BitAddress) address);
+        } else if (address instanceof ZcashAddress || address instanceof ZcashSdkAddress) {
+            return address.toString();
         } else {
             throw new RuntimeException("Unsupported address: " + address.getClass());
         }
@@ -248,6 +252,7 @@ public class GenericUtils {
         ImmutableList.Builder<CoinType> builder = ImmutableList.builder();
         tryBitcoinFamilyAddresses(addressStr, builder);
         tryBech32Addresses(addressStr, builder);
+        tryZcashAddresses(addressStr, builder);
         // TODO try other coin addresses
         List<CoinType> possibleTypes = builder.build();
         if (possibleTypes.size() == 0) {
@@ -292,6 +297,17 @@ public class GenericUtils {
                 builder.add(type);
                 break;
             }
+        }
+    }
+
+    /** Zcash addresses have a two-byte version or their own bech32 prefixes. */
+    private static void tryZcashAddresses(String addressStr, ImmutableList.Builder<CoinType> builder) {
+        for (CoinType type : CoinID.getSupportedCoins()) {
+            if (!(type instanceof ZcashSdkFamily)) continue;
+            try {
+                type.newAddress(addressStr);
+                builder.add(type);
+            } catch (AddressMalformedException e) { /* not a Zcash address */ }
         }
     }
 

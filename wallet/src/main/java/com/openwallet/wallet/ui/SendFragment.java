@@ -37,6 +37,7 @@ import com.openwallet.core.coins.FiatType;
 import com.openwallet.core.coins.Value;
 import com.openwallet.core.coins.ValueType;
 import com.openwallet.core.coins.families.NxtFamily;
+import com.openwallet.core.coins.families.ZcashSdkFamily;
 import com.openwallet.core.exceptions.AddressMalformedException;
 import com.openwallet.core.exceptions.NoSuchPocketException;
 import com.openwallet.core.exceptions.SegwitNotActiveException;
@@ -51,6 +52,7 @@ import com.openwallet.core.util.GenericUtils;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.families.bitcoin.TaprootAddress;
 import com.openwallet.core.wallet.WalletAccount;
+import com.openwallet.core.wallet.families.zcash.ZcashSdkWallet;
 import com.openwallet.core.wallet.WalletPocketHD;
 import com.openwallet.wallet.AddressBookProvider;
 import com.openwallet.wallet.Configuration;
@@ -297,7 +299,9 @@ public class SendFragment extends WalletFragment {
 
     private void updateBalance() {
         if (account != null) {
-            lastBalance = account.getBalance();
+            // Only confirmed, shielded ZEC can be sent
+            lastBalance = account instanceof ZcashSdkWallet
+                    ? ((ZcashSdkWallet) account).getSpendableBalance() : account.getBalance();
         }
     }
 
@@ -991,6 +995,16 @@ public class SendFragment extends WalletFragment {
             setAddress(account.getCoinType().newAddress(addressStr), true);
             sendAmountType = account.getCoinType();
             return;
+        }
+        if (account.getCoinType() instanceof ZcashSdkFamily) {
+            // Its transparent addresses look the same as those of its forks
+            try {
+                setAddress(account.getCoinType().newAddress(addressStr), true);
+                sendAmountType = account.getCoinType();
+                return;
+            } catch (SegwitNotActiveException e) {
+                throw e;
+            } catch (AddressMalformedException e) { /* maybe an address of another coin */ }
         }
         List<CoinType> possibleTypes = GenericUtils.getPossibleTypes(addressStr);
 

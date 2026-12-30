@@ -27,6 +27,7 @@ import com.openwallet.core.util.GenericUtils;
 import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.SerializedKey;
 import com.openwallet.core.wallet.WalletAccount;
+import com.openwallet.core.wallet.families.zcash.ZcashSdkWallet;
 import com.openwallet.wallet.Constants;
 import com.openwallet.wallet.R;
 import com.openwallet.wallet.service.CoinService;
@@ -315,7 +316,9 @@ final public class WalletActivity extends BaseWalletActivity implements
                 } else {
                     Toast.makeText(WalletActivity.this,
                             R.string.unlocking_wallet_error_title, Toast.LENGTH_LONG).show();
-                    zecUnlockPromptShown = false; // allow retrying on next resume
+                    zecUnlockPromptShown = false;
+                    // Ask again now. Without the password Zcash just looks disconnected.
+                    if (!isFinishing() && !isDestroyed()) maybePromptUnlockForZcash();
                 }
             }
         }.execute();
@@ -696,6 +699,12 @@ final public class WalletActivity extends BaseWalletActivity implements
         } else if (id == R.id.action_account_details) {
             accountDetails();
             return true;
+        } else if (id == R.id.action_shield_zec) {
+            confirmShieldZec();
+            return true;
+        } else if (id == R.id.action_zec_scan_start) {
+            explainZecScanStart();
+            return true;
         } else if (id == R.id.action_sweep_wallet) {
             sweepWallet(null);
             return true;
@@ -755,6 +764,94 @@ final public class WalletActivity extends BaseWalletActivity implements
         } else {
             Toast.makeText(this, R.string.no_wallet_pocket_selected, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void explainZecScanStart() {
+        WalletAccount account = getAccount(lastAccountId);
+        if (!(account instanceof ZcashSdkWallet)) return;
+        final ZcashSdkWallet zec = (ZcashSdkWallet) account;
+        DialogBuilder dialog = new DialogBuilder(this);
+        dialog.setTitle(R.string.action_zec_scan_start);
+        dialog.setMessage(R.string.zec_scan_start_message);
+        dialog.setNegativeButton(R.string.button_cancel, null);
+        dialog.setPositiveButton(R.string.zec_scan_start_choose, (d, which) -> chooseZecScanStart(zec));
+        dialog.create().show();
+    }
+
+    private void chooseZecScanStart(final ZcashSdkWallet zec) {
+        final java.util.Calendar date = java.util.Calendar.getInstance();
+        android.app.DatePickerDialog picker = new android.app.DatePickerDialog(this,
+                (view, year, month, day) -> {
+                    date.clear();
+                    date.set(year, month, day);
+                    try {
+                        zec.rescanFrom(date.getTimeInMillis() / 1000L);
+                        Toast.makeText(this, R.string.zec_scan_start_done, Toast.LENGTH_LONG).show();
+                    } catch (IllegalStateException e) {
+                        Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
+                    }
+                }, date.get(java.util.Calendar.YEAR), date.get(java.util.Calendar.MONTH),
+                date.get(java.util.Calendar.DAY_OF_MONTH));
+        picker.getDatePicker().setMaxDate(System.currentTimeMillis());
+        java.util.Calendar first = java.util.Calendar.getInstance();
+        first.clear();
+        first.set(2018, java.util.Calendar.OCTOBER, 28); // the first shielded coins this app can hold
+        picker.getDatePicker().setMinDate(first.getTimeInMillis());
+        picker.show();
+    }
+
+    /** Offers to move transparent ZEC to the shielded balance. Asks for the password if there is one. */
+    private void confirmShieldZec() {
+        WalletAccount account = getAccount(lastAccountId);
+        if (!(account instanceof ZcashSdkWallet)) return;
+        final ZcashSdkWallet zec = (ZcashSdkWallet) account;
+        if (zec.getTransparentBalance().isZero()) {
+            Toast.makeText(this, R.string.shield_zec_nothing, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final com.openwallet.core.wallet.Wallet wallet = getWalletApplication().getWallet();
+        if (wallet == null) return;
+        final android.widget.EditText passwordView;
+        if (wallet.isEncrypted()) {
+            passwordView = new android.widget.EditText(this);
+            passwordView.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                    | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            passwordView.setHint(R.string.enter_password);
+        } else {
+            passwordView = null;
+        }
+        DialogBuilder dialog = new DialogBuilder(this);
+        dialog.setTitle(R.string.action_shield_zec);
+        dialog.setMessage(getString(R.string.shield_zec_message,
+                zec.getTransparentBalance().toFriendlyString()));
+        if (passwordView != null) dialog.setView(passwordView);
+        dialog.setNegativeButton(R.string.button_cancel, null);
+        dialog.setPositiveButton(R.string.button_ok, (d, which) -> shieldZecAsync(wallet, zec,
+                passwordView == null ? null : passwordView.getText().toString()));
+        dialog.create().show();
+    }
+
+    private void shieldZecAsync(final com.openwallet.core.wallet.Wallet wallet,
+                                final ZcashSdkWallet zec, @Nullable final String password) {
+        final android.content.Context app = getApplicationContext();
+        Toast.makeText(app, R.string.shield_zec_working, Toast.LENGTH_LONG).show();
+        // On its own thread, because it can take minutes and AsyncTasks run one after another
+        new Thread(() -> {
+            String result;
+            try {
+                zec.checkPassword(password == null ? null
+                        : wallet.getKeyCrypter().deriveKey(password));
+                zec.shieldTransparentFunds();
+                result = app.getString(R.string.shield_zec_done);
+            } catch (org.bitcoinj.crypto.KeyCrypterException e) {
+                result = app.getString(R.string.password_failed);
+            } catch (Exception e) {
+                log.warn("Shielding failed: {}", e.getClass().getSimpleName());
+                result = app.getString(R.string.send_coins_error, e.getMessage());
+            }
+            final String message = result;
+            handler.post(() -> Toast.makeText(app, message, Toast.LENGTH_LONG).show());
+        }, "shield-zec").start();
     }
 
     void sweepWallet(@Nullable String key) {

@@ -9,6 +9,9 @@ import com.openwallet.core.wallet.WalletAccountEventListener;
 import com.openwallet.core.wallet.WalletConnectivityStatus;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -104,5 +107,28 @@ public class ZcashSdkWalletEventsTest {
         backend.fireUpdate();  // balance unchanged: only walletChanged
         assertEquals(1, balanceEvents.get());
         assertEquals(2, walletChangedEvents.get());
+    }
+
+    /** Screens ignore onWalletChanged() unless a more specific event came before it. */
+    @Test
+    public void everyUpdateReportsConnectivityBeforeWalletChanged() {
+        ZcashSdkWallet wallet = new ZcashSdkWallet(type, "zcash.main:0");
+        FakeZcashBackend backend = new FakeZcashBackend();
+        wallet.setBackend(backend);
+        final List<String> events = new ArrayList<>();
+        wallet.addEventListener(new WalletAccountEventListener() {
+            @Override public void onNewBalance(Value newBalance) { }
+            @Override public void onWalletChanged(WalletAccount pocket) { events.add("changed"); }
+            @Override public void onNewBlock(WalletAccount pocket) { }
+            @Override public void onTransactionConfidenceChanged(WalletAccount p, AbstractTransaction t) { }
+            @Override public void onTransactionBroadcastFailure(WalletAccount p, AbstractTransaction t) { }
+            @Override public void onTransactionBroadcastSuccess(WalletAccount p, AbstractTransaction t) { }
+            @Override public void onConnectivityStatus(WalletConnectivityStatus status) { events.add(status.name()); }
+        }, Runnable::run);
+        backend.connected = false;
+        backend.fireUpdate();
+        backend.connected = true;
+        backend.fireUpdate();
+        assertEquals(Arrays.asList("DISCONNECTED", "changed", "CONNECTED", "changed"), events);
     }
 }

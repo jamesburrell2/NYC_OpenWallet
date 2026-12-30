@@ -1,0 +1,214 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "rocks.zec.android",
+    "module": "zcash-android-sdk",
+    "version": "5.0.0-openwallet.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "8.13"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.7.1"
+          }
+        },
+        {
+          "group": "rocks.zec.android",
+          "module": "lightwallet-client",
+          "version": {
+            "requires": "5.0.0-openwallet.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "zcash-android-sdk-5.0.0-openwallet.1.aar",
+          "url": "zcash-android-sdk-5.0.0-openwallet.1.aar",
+          "size": 3453968,
+          "sha512": "d742fe7587970ca56e33130efb6269d7272e82cedb74fb297e9ce4831792e337b06507fd126a7a470e6297b5c58bd370442ec2217d208e5cff97c3a8ed654a4c",
+          "sha256": "df4bd4b9c6ed6468a13eb81ab89472ee7ed038362fd76e5c2903ae9360f25225",
+          "sha1": "3962552bbcd2c956da09375643a0597f130ddc82",
+          "md5": "24d5acb64d892940a9d01877972fcfca"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "rocks.zec.android",
+          "module": "zcash-android-backend",
+          "version": {
+            "requires": "5.0.0-openwallet.1"
+          }
+        },
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "androidx.core",
+          "module": "core-ktx",
+          "version": {
+            "requires": "1.15.0"
+          }
+        },
+        {
+          "group": "androidx.security",
+          "module": "security-crypto-ktx",
+          "version": {
+            "requires": "1.1.0-alpha06"
+          }
+        },
+        {
+          "group": "androidx.lifecycle",
+          "module": "lifecycle-runtime-ktx",
+          "version": {
+            "requires": "2.10.0"
+          }
+        },
+        {
+          "group": "androidx.lifecycle",
+          "module": "lifecycle-common-java8",
+          "version": {
+            "requires": "2.10.0"
+          }
+        },
+        {
+          "group": "androidx.sqlite",
+          "module": "sqlite-ktx",
+          "version": {
+            "requires": "2.6.2"
+          }
+        },
+        {
+          "group": "androidx.sqlite",
+          "module": "sqlite-framework",
+          "version": {
+            "requires": "2.6.2"
+          }
+        },
+        {
+          "group": "androidx.tracing",
+          "module": "tracing",
+          "version": {
+            "requires": "1.3.0-beta01"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.20"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-core",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-coroutines-android",
+          "version": {
+            "requires": "1.10.2"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-datetime",
+          "version": {
+            "requires": "0.7.1"
+          }
+        },
+        {
+          "group": "rocks.zec.android",
+          "module": "lightwallet-client",
+          "version": {
+            "requires": "5.0.0-openwallet.1"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "zcash-android-sdk-5.0.0-openwallet.1.aar",
+          "url": "zcash-android-sdk-5.0.0-openwallet.1.aar",
+          "size": 3453968,
+          "sha512": "d742fe7587970ca56e33130efb6269d7272e82cedb74fb297e9ce4831792e337b06507fd126a7a470e6297b5c58bd370442ec2217d208e5cff97c3a8ed654a4c",
+          "sha256": "df4bd4b9c6ed6468a13eb81ab89472ee7ed038362fd76e5c2903ae9360f25225",
+          "sha1": "3962552bbcd2c956da09375643a0597f130ddc82",
+          "md5": "24d5acb64d892940a9d01877972fcfca"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "zcash-android-sdk-5.0.0-openwallet.1-sources.jar",
+          "url": "zcash-android-sdk-5.0.0-openwallet.1-sources.jar",
+          "size": 273043,
+          "sha512": "52ea115803c8e43acdd77f54cf8843a85794bfc3beb195443ba94835a7d0385fa839696ff5e68306fe96690ea28e9ee3ba9ff2e3f40305e63120968475df33f6",
+          "sha256": "1154e84e33eec568fe98335dd18a65933a06e9bf077406c8f4a9a4b922e396d1",
+          "sha1": "81b42bdf2984bbeb70d494373c7b052549131821",
+          "md5": "9f7b4cabaf4feac88843e4b2346a81d1"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseJavaDocPublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "javadoc",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "zcash-android-sdk-5.0.0-openwallet.1-javadoc.jar",
+          "url": "zcash-android-sdk-5.0.0-openwallet.1-javadoc.jar",
+          "size": 1463378,
+          "sha512": "c090569c7e6046d4da4827d1f70a570c9a40458df34fd5970025f1a62574fd1b351b80192c6aa092001270c8d06adf779900f245a9d1936561f532d01010dfc5",
+          "sha256": "36ce89e21b37869e55724af6a064bd314828782a01e6966a8ee580274b60ff4c",
+          "sha1": "6fee40d32f5b5f767d45351cec37044a3677de1c",
+          "md5": "2373b2bb3db7d189ba3a6a63da17b680"
+        }
+      ]
+    }
+  ]
+}

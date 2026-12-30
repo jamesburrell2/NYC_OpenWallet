@@ -1,0 +1,2 @@
+// A local copy of the library doesn't need a release signature
+allprojects { tasks.withType(org.gradle.plugins.signing.Sign).configureEach { enabled = false } }

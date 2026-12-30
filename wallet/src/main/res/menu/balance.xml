@@ -25,6 +25,16 @@
         android:title="@string/action_unspent_outputs"
         app:showAsAction="never" />
 
+    <item android:id="@+id/action_shield_zec"
+        android:title="@string/action_shield_zec"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item android:id="@+id/action_zec_scan_start"
+        android:title="@string/action_zec_scan_start"
+        android:visible="false"
+        app:showAsAction="never" />
+
     <item android:id="@+id/action_sweep_wallet"
         android:title="@string/action_sweep_wallet"
         app:showAsAction="never" />

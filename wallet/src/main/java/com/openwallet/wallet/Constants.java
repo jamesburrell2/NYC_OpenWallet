@@ -134,7 +134,12 @@ public class Constants {
                                                     new ServerAddress("pot-cce-2.coinomi.net", 5039)),
             new CoinAddress(ZcashMain.get(),
                     new ServerAddress("zec.rocks", 443, true),
-                    new ServerAddress("zec-node.cakewallet.com", 443, true))
+                    new ServerAddress("us.zec.stardust.rest", 443, true),
+                    new ServerAddress("zec-node.cakewallet.com", 443, true),
+                    new ServerAddress("na.zec.rocks", 443, true),
+                    new ServerAddress("eu.zec.rocks", 443, true),
+                    new ServerAddress("ap.zec.rocks", 443, true),
+                    new ServerAddress("eu.zec.stardust.rest", 443, true))
     );
 
     public static final HashMap<CoinType, Integer> COINS_ICONS;
@@ -171,7 +176,7 @@ public class Constants {
         COINS_BLOCK_EXPLORERS.put(CoinID.VERTCOIN_MAIN.getCoinType(), "https://bitinfocharts.com/vertcoin/tx/%s");
         COINS_BLOCK_EXPLORERS.put(CoinID.POTCOIN_MAIN.getCoinType(), "https://chainz.cryptoid.info/pot/tx.dws?%s");
         COINS_BLOCK_EXPLORERS.put(CoinID.ZCASH_MAIN.getCoinType(),
-                "https://explorer.zcha.in/transactions/%s");
+                "https://blockchair.com/zcash/transaction/%s");
     }
 
     public static final CoinType DEFAULT_COIN = NewYorkCoinMain.get();
