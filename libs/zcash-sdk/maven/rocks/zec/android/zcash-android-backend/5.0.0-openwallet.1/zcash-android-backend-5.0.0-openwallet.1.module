@@ -42,11 +42,11 @@
         {
           "name": "zcash-android-backend-5.0.0-openwallet.1.aar",
           "url": "zcash-android-backend-5.0.0-openwallet.1.aar",
-          "size": 33290386,
-          "sha512": "0ea7ca11a712c8a9e9008a7260119a8aa2e9e7bbecb0672624d479ab457ed0562ee1cf11998435fc8a07fe2ad26218dec19367c035464bd40eae1ca4aee7526b",
-          "sha256": "063281cfa499de09ee82a9c13e6e165d311e3f4c2f9049f12ef26c6f44959701",
-          "sha1": "9c56aaabcc4763e45df7c677430a8e4d5cb8167e",
-          "md5": "a916e2d7f339ec96aa06f0f9ef5826d8"
+          "size": 33387559,
+          "sha512": "3101cd9b43f26d37fde3fbe254df485b7c52e96f797f4fe052c7e0e98d7527c48f7f6c097f4035d1b27d0054389feb08bcf35f99fed965cdcc96913d18460135",
+          "sha256": "f751045d5beb5a561eddd63779fc39c39dd4184245e42cd4487362e1f0b1819a",
+          "sha1": "ac057e31a4740d558afea0a9de95ffd7454592df",
+          "md5": "ec3c741d190d67ba2566494b39678a61"
         }
       ]
     },
@@ -120,11 +120,11 @@
         {
           "name": "zcash-android-backend-5.0.0-openwallet.1.aar",
           "url": "zcash-android-backend-5.0.0-openwallet.1.aar",
-          "size": 33290386,
-          "sha512": "0ea7ca11a712c8a9e9008a7260119a8aa2e9e7bbecb0672624d479ab457ed0562ee1cf11998435fc8a07fe2ad26218dec19367c035464bd40eae1ca4aee7526b",
-          "sha256": "063281cfa499de09ee82a9c13e6e165d311e3f4c2f9049f12ef26c6f44959701",
-          "sha1": "9c56aaabcc4763e45df7c677430a8e4d5cb8167e",
-          "md5": "a916e2d7f339ec96aa06f0f9ef5826d8"
+          "size": 33387559,
+          "sha512": "3101cd9b43f26d37fde3fbe254df485b7c52e96f797f4fe052c7e0e98d7527c48f7f6c097f4035d1b27d0054389feb08bcf35f99fed965cdcc96913d18460135",
+          "sha256": "f751045d5beb5a561eddd63779fc39c39dd4184245e42cd4487362e1f0b1819a",
+          "sha1": "ac057e31a4740d558afea0a9de95ffd7454592df",
+          "md5": "ec3c741d190d67ba2566494b39678a61"
         }
       ]
     },
@@ -140,11 +140,11 @@
         {
           "name": "zcash-android-backend-5.0.0-openwallet.1-sources.jar",
           "url": "zcash-android-backend-5.0.0-openwallet.1-sources.jar",
-          "size": 90331,
-          "sha512": "2b73114558ff42ec3149d729a4a5c3d052d03f9d8bc3149ab669371e7f94c7ab8465f5dcbe27e6e2cc132dc3f16a8a4e2e256fb7f358806261195a50ec615461",
-          "sha256": "f8a75723259b143538848625a7d7f59f440a5e1209f99dd295751c14597e32b5",
-          "sha1": "b8519c3d71dd0df1840643e0706954526fe05502",
-          "md5": "881995316cc4a4bcd470eea0106b89c3"
+          "size": 95944,
+          "sha512": "95f576e2b80d581f5921c6bcfd75ad42100e2bad2a5a360128c38e6d4f2d23f02e764a62f22f6522c5554a3623779ff43eaf470537335ad138e93455a062aa3b",
+          "sha256": "7827c893181aeaa8c9e7d3022bba7a1aceb1c8e43ec92ccf1989a531109a6b7b",
+          "sha1": "85cbc6ff5954eeaa26901da233ca65025d3f5629",
+          "md5": "5ab02fc1822452ddc51f9afce017f4ed"
         }
       ]
     },
@@ -160,11 +160,11 @@
         {
           "name": "zcash-android-backend-5.0.0-openwallet.1-javadoc.jar",
           "url": "zcash-android-backend-5.0.0-openwallet.1-javadoc.jar",
-          "size": 1042580,
-          "sha512": "a5a4a410e836175442764484fb6b860f4131a6b57f503e09720b34a45f07b2762bdc7f5aabb060a1bdd1fffa2c909ab645f3dce9c3eddb690ddea370761bc875",
-          "sha256": "1f5e328edf8a97ce81d5e08e7b87a9f4edeca97703971ce38c372e27c96948ab",
-          "sha1": "f211b343ad2f36860147e72a55e82760b6ec154c",
-          "md5": "48ae3a674c5e4ddba344928174c31bbe"
+          "size": 1067584,
+          "sha512": "4abb2ed90146b4b58bce774cd2d365bffb633da8bd85c1a80e71d7d715385550750cc3b943160b20b39bda43bf023e6b59816307206e6c07a5f253f1cef97317",
+          "sha256": "87f14be1631aa943a943a912be44ddf99f89debd57a7a89336ee5bd024b8ca3c",
+          "sha1": "c10c8292e6bd47ee22447effb8a86cbecfe74fc6",
+          "md5": "379441c2738ca5d9cbbcc3664312b8f6"
         }
       ]
     }

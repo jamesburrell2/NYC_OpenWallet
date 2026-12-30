@@ -226,10 +226,18 @@ index 28b3a7ea..4f52ea9c 100644
   "cc",
   "pkg-config",
 diff --git a/backend-lib/build.gradle.kts b/backend-lib/build.gradle.kts
-index 7ef667de..218e035f 100644
+index 7ef667de..b81f4a12 100644
 --- a/backend-lib/build.gradle.kts
 +++ b/backend-lib/build.gradle.kts
-@@ -114,9 +114,7 @@ cargo {
+@@ -103,6 +103,7 @@ android {
+ 
+     sourceSets.getByName("main") {
+         proto { srcDir("src/main/proto") }
++        java.srcDir("src/ycash/java")
+     }
+ 
+     lint {
+@@ -114,9 +115,7 @@ cargo {
      module = "."
      libname = "zcashwalletsdk"
      targets = listOf(
@@ -239,7 +247,7 @@ index 7ef667de..218e035f 100644
          "x86_64"
      )
      val minSdkVersion = project.property("ANDROID_MIN_SDK_VERSION").toString().toInt()
-@@ -133,7 +131,7 @@ cargo {
+@@ -133,7 +132,7 @@ cargo {
              buildList {
                  if (enableAndroidTestNativeFixtures) add("android-test-fixtures")
              }
@@ -248,7 +256,7 @@ index 7ef667de..218e035f 100644
      }
      prebuiltToolchains = true
      // To force the compiler to use the given page size
-@@ -165,7 +163,7 @@ project.afterEvaluate {
+@@ -165,7 +164,7 @@ project.afterEvaluate {
              name.contains("^merge.+JniLibFolders$".toRegex())
          }
          .configureEach {
@@ -270,11 +278,51 @@ index 04c3b202..2b9e0f35 100644
  ZCASH_WALLET_PLUGINS_VERSION=1.0.1
  
  BIP39_VERSION=1.0.9
+diff --git a/lightwallet-client-lib/src/main/java/co/electriccoin/lightwallet/client/model/LightWalletEndpointInfoUnsafe.kt b/lightwallet-client-lib/src/main/java/co/electriccoin/lightwallet/client/model/LightWalletEndpointInfoUnsafe.kt
+index 1870d935..b162feec 100644
+--- a/lightwallet-client-lib/src/main/java/co/electriccoin/lightwallet/client/model/LightWalletEndpointInfoUnsafe.kt
++++ b/lightwallet-client-lib/src/main/java/co/electriccoin/lightwallet/client/model/LightWalletEndpointInfoUnsafe.kt
+@@ -21,12 +21,13 @@ data class LightWalletEndpointInfoUnsafe(
+     val saplingActivationHeightUnsafe: BlockHeightUnsafe = BlockHeightUnsafe(lightdInfo.saplingActivationHeight)
+     val estimatedHeight: Long = lightdInfo.estimatedHeight
+ 
+-    // [chainName] is either "main" or "test"
++    // [chainName] is either "main" or "test". Ycash servers say "main" too; what sets them apart is
++    // [consensusBranchId], which is always checked as well.
+     fun matchingNetwork(network: String): Boolean {
+         fun String.toId() =
+             lowercase(Locale.ROOT).run {
+                 when {
+-                    contains("main") -> "mainnet"
++                    contains("main") || this == "ycash" -> "mainnet"
+                     contains("test") -> "testnet"
+                     else -> this
+                 }
+diff --git a/sdk-lib/build.gradle.kts b/sdk-lib/build.gradle.kts
+index f5a75066..0d341ef4 100644
+--- a/sdk-lib/build.gradle.kts
++++ b/sdk-lib/build.gradle.kts
+@@ -108,6 +108,7 @@ dependencies {
+     api(libs.kotlinx.datetime)
+     api(projects.lightwalletClientLib)
+     implementation(projects.backendLib)
++    implementation(projects.ycashLib)
+ 
+     implementation(libs.androidx.annotation)
+     implementation(libs.androidx.core)
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
-index 72058f05..e9ed7788 100644
+index 72058f05..38cc3ca0 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
 +++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/SdkSynchronizer.kt
-@@ -1161,6 +1161,15 @@ class SdkSynchronizer private constructor(
+@@ -33,6 +33,7 @@ import cash.z.ecc.android.sdk.internal.exchange.UsdExchangeRateFetcher
+ import cash.z.ecc.android.sdk.internal.ext.existsSuspend
+ import cash.z.ecc.android.sdk.internal.ext.tryNull
+ import cash.z.ecc.android.sdk.internal.jni.RustBackend
++import cash.z.ecc.android.sdk.internal.jni.YcashRustBackend
+ import cash.z.ecc.android.sdk.internal.model.LazyTorClient
+ import cash.z.ecc.android.sdk.internal.model.TorDormantMode
+ import cash.z.ecc.android.sdk.internal.model.TorHttp
+@@ -1161,6 +1162,15 @@ class SdkSynchronizer private constructor(
          since: BlockHeight
      ): Int = processor.refreshUtxos(account, since)
  
@@ -290,6 +338,37 @@ index 72058f05..e9ed7788 100644
      override suspend fun getTransparentBalance(tAddr: String): Zatoshi = processor.getUtxoCacheBalance(tAddr)
  
      override suspend fun isValidShieldedAddr(address: String) = txManager.isValidShieldedAddress(address)
+@@ -1380,13 +1390,23 @@ internal object DefaultSynchronizerFactory {
+         coordinator: DatabaseCoordinator
+     ): TypesafeBackend =
+         TypesafeBackendImpl(
+-            RustBackend.new(
+-                coordinator.fsBlockDbRoot(network, alias),
+-                coordinator.dataDbFile(network, alias),
+-                saplingOutputFile = saplingParamTool.outputParamsFile,
+-                saplingSpendFile = saplingParamTool.spendParamsFile,
+-                zcashNetworkId = network.id
+-            )
++            if (network.isYcash()) {
++                YcashRustBackend.new(
++                    coordinator.fsBlockDbRoot(network, alias),
++                    coordinator.dataDbFile(network, alias),
++                    saplingOutputFile = saplingParamTool.outputParamsFile,
++                    saplingSpendFile = saplingParamTool.spendParamsFile,
++                    zcashNetworkId = network.id
++                )
++            } else {
++                RustBackend.new(
++                    coordinator.fsBlockDbRoot(network, alias),
++                    coordinator.dataDbFile(network, alias),
++                    saplingOutputFile = saplingParamTool.outputParamsFile,
++                    saplingSpendFile = saplingParamTool.spendParamsFile,
++                    zcashNetworkId = network.id
++                )
++            }
+         )
+ 
+     @Suppress("LongParameterList")
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt
 index 2031fe9e..53830a4c 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/Synchronizer.kt
@@ -324,7 +403,7 @@ index 2031fe9e..53830a4c 100644
       * Returns the balance that the wallet knows about. This should be called after [refreshUtxos].
       */
 diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
-index fd577ec7..34a088ed 100644
+index fd577ec7..4cb42e5b 100644
 --- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
 +++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/block/processor/CompactBlockProcessor.kt
 @@ -1067,6 +1067,46 @@ class CompactBlockProcessor internal constructor(
@@ -384,3 +463,163 @@ index fd577ec7..34a088ed 100644
          /** Mainnet ZIP 318 anchor-bucket interval; see [anchorGridIntervalFor]. */
          private const val ANCHOR_GRID_INTERVAL_MAINNET = 144L
  
+@@ -1970,7 +2013,7 @@ class CompactBlockProcessor internal constructor(
+                             batchSize = SYNC_BATCH_SIZE
+                         )
+ 
+-                    if (((start..end)).overlaps(SANDBLASTING_RANGE)) {
++                    if (!network.isYcash() && (start..end).overlaps(SANDBLASTING_RANGE)) {
+                         end =
+                             calculateBatchEnd(
+                                 start = start,
+diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/internal/TypesafeBackendImpl.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/internal/TypesafeBackendImpl.kt
+index 5b82227e..a38c378b 100644
+--- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/internal/TypesafeBackendImpl.kt
++++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/internal/TypesafeBackendImpl.kt
+@@ -362,9 +362,15 @@ internal class TypesafeBackendImpl(
+         }
+ 
+     override suspend fun suggestScanRanges(): List<ScanRange> =
+-        backend.suggestScanRanges().mapNotNull { jniScanRange ->
+-            ScanRange.new(jniScanRange)
+-        }
++        backend
++            .suggestScanRanges()
++            .mapNotNull { jniScanRange ->
++                ScanRange.new(jniScanRange)
++            }.let { ranges ->
++                // Ycash's servers have no GetSubtreeRoots. Without the roots, the note commitment tree can only
++                // be built from the oldest block to the newest.
++                if (network.isYcash()) ranges.sortedBy { it.range.start } else ranges
++            }
+ 
+     override suspend fun decryptAndStoreTransaction(
+         tx: ByteArray,
+diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/model/ZcashNetwork.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/model/ZcashNetwork.kt
+index cfd67b69..e5e6498e 100644
+--- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/model/ZcashNetwork.kt
++++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/model/ZcashNetwork.kt
+@@ -1,7 +1,7 @@
+ package cash.z.ecc.android.sdk.model
+ 
+ /**
+- * The Zcash network.  Should be one of [ZcashNetwork.Testnet] or [ZcashNetwork.Mainnet].
++ * The Zcash network.  Should be one of [ZcashNetwork.Testnet], [ZcashNetwork.Mainnet] or [ZcashNetwork.Ycash].
+  *
+  * The constructor for the network is public to allow for certain test cases to use a custom "darkside" network.
+  */
+@@ -15,6 +15,8 @@ data class ZcashNetwork(
+ 
+     fun isTestnet() = id == ID_TESTNET
+ 
++    fun isYcash() = id == ID_YCASH
++
+     /**
+      * The height at which NU7 activates on this network, or `null` if this SDK does not know it
+      * (an unrecognized network id).
+@@ -41,6 +43,7 @@ data class ZcashNetwork(
+     companion object {
+         const val ID_TESTNET = 0
+         const val ID_MAINNET = 1
++        const val ID_YCASH = 2
+ 
+         private val NU7_ACTIVATION_HEIGHT_MAINNET = BlockHeight(3_543_405)
+         private val NU7_ACTIVATION_HEIGHT_TESTNET = BlockHeight(4_465_026)
+@@ -64,10 +67,23 @@ data class ZcashNetwork(
+                 orchardActivationHeight = BlockHeight(1_687_104)
+             )
+ 
++        /**
++         * Ycash, which split from Zcash at block 570,000. It has a native library of its own, and
++         * Sapling is its newest shielded pool.
++         */
++        val Ycash =
++            ZcashNetwork(
++                ID_YCASH,
++                "ycash",
++                saplingActivationHeight = BlockHeight(419_200),
++                orchardActivationHeight = BlockHeight(UInt.MAX_VALUE.toLong())
++            )
++
+         fun from(id: Int) =
+             when (id) {
+                 0 -> Testnet
+                 1 -> Mainnet
++                ID_YCASH -> Ycash
+                 else -> throw IllegalArgumentException("Unknown network id: $id")
+             }
+     }
+diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/CheckpointTool.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/CheckpointTool.kt
+index b8a0279e..803b776e 100644
+--- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/CheckpointTool.kt
++++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/CheckpointTool.kt
+@@ -219,6 +219,8 @@ internal object CheckpointTool {
+         date: Instant,
+         network: ZcashNetwork,
+     ): BlockHeight {
++        if (network.isYcash()) return lastCheckpointBefore(context, date, network)
++
+         val avgIntervalTime =
+             if (network == ZcashNetwork.Mainnet) {
+                 AVG_INTERVAL_TIME_MAINNET
+@@ -274,6 +276,24 @@ internal object CheckpointTool {
+         )
+     }
+ 
++    /** The last checkpoint that isn't after [date], or else the first one. */
++    private suspend fun lastCheckpointBefore(
++        context: Context,
++        date: Instant,
++        network: ZcashNetwork
++    ): BlockHeight {
++        val directory = checkpointDirectory(network)
++        val files = getFilteredFileNames(context, directory, null).reversed()
++        var first = 0
++        var last = files.lastIndex
++        while (first < last) {
++            val middle = (first + last + 1) / 2
++            val checkpoint = getFirstValidWalletBirthday(context, network, directory, listOf(files[middle]))
++            if (checkpoint.epochTimeMillis <= date.toEpochMilliseconds()) first = middle else last = middle - 1
++        }
++        return checkpointHeightFromFilename(files[first])
++    }
++
+     @Suppress("LongParameterList", "ReturnCount")
+     private suspend fun loadCheckpointAndEstimate(
+         avgIntervalTime: Float,
+diff --git a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/DerivationTool.kt b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/DerivationTool.kt
+index d5d51344..3e2cc9a3 100644
+--- a/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/DerivationTool.kt
++++ b/sdk-lib/src/main/java/cash/z/ecc/android/sdk/tool/DerivationTool.kt
+@@ -4,6 +4,7 @@ import cash.z.ecc.android.sdk.internal.Derivation
+ import cash.z.ecc.android.sdk.internal.SuspendingLazy
+ import cash.z.ecc.android.sdk.internal.TypesafeDerivationToolImpl
+ import cash.z.ecc.android.sdk.internal.jni.RustDerivationTool
++import cash.z.ecc.android.sdk.internal.jni.YcashRustDerivationTool
+ import cash.z.ecc.android.sdk.model.AccountMetadataKey
+ import cash.z.ecc.android.sdk.model.UnifiedFullViewingKey
+ import cash.z.ecc.android.sdk.model.UnifiedSpendingKey
+@@ -166,5 +167,14 @@ interface DerivationTool {
+             }
+ 
+         suspend fun getInstance() = instance.getInstance(Unit)
++
++        private val ycashInstance =
++            SuspendingLazy<Unit, DerivationTool> {
++                TypesafeDerivationToolImpl(YcashRustDerivationTool.new())
++            }
++
++        /** The tool for [network]. Ycash derives its keys and addresses differently. */
++        suspend fun getInstance(network: ZcashNetwork) =
++            if (network.isYcash()) ycashInstance.getInstance(Unit) else getInstance()
+     }
+ }
+diff --git a/settings.gradle.kts b/settings.gradle.kts
+index 9c5b5a51..db534970 100644
+--- a/settings.gradle.kts
++++ b/settings.gradle.kts
+@@ -288,3 +288,4 @@ include("demo-app-benchmark-test")
+ include("lightwallet-client-lib")
+ include("sdk-incubator-lib")
+ include("sdk-lib")
++include("ycash-lib")

@@ -1,0 +1,7 @@
+# Made by generate.py
+/src/main/rust/
+/Cargo.toml
+/Cargo.lock
+/build/
+/target/
+/check/target/

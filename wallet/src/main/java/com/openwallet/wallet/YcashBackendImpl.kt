@@ -32,7 +32,11 @@ import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Keeps the transparent Ycash of one wallet seed up to date through a lightwalletd server.
+ * Keeps the Ycash of one wallet seed up to date through a lightwalletd server.
+ *
+ * Transparent coins are kept here, and shielded (Sapling) coins by [shielded], which runs the Ycash
+ * build of the Zcash SDK. A payment uses coins of one kind: transparent ones if they are enough and
+ * the recipient is transparent, else shielded ones.
  *
  * The server sees this wallet's addresses, like an Electrum server does. It can't make the wallet
  * overpay, because signatures cover the value of each coin.
@@ -43,6 +47,7 @@ class YcashBackendImpl(
     private val context: Context,
     seedBytes: ByteArray,
     private val servers: List<HostPort>,
+    seedCreationTimeSeconds: Long = 0L,
 ) : ZcashBackendDelegate {
 
     /** A problem that is described in words for the user. */
@@ -53,6 +58,9 @@ class YcashBackendImpl(
 
     private class Mined(val raw: ByteArray, val height: Long)
     private class Pending(val raw: ByteArray, val spends: Set<String>, val change: Long, val expiry: Long, val time: Long)
+
+    /** Which coins pay. */
+    private enum class Source { TRANSPARENT, SHIELDED }
 
     /** A list of addresses that is extended while they are being used. */
     private class Chain(val coin: Int, val account: Int, val chain: Int) {
@@ -80,6 +88,10 @@ class YcashBackendImpl(
 
         private const val NOT_RUNNING = "Ycash isn't running yet. Wait for it to sync."
         private const val NOT_ENOUGH = "There isn't enough spendable YEC for this amount and its fee."
+        private const val SHIELD_FIRST = "Only shielded YEC can be sent to a \"ys1\" address. " +
+            "Choose \"Shield transparent YEC\" in the menu first."
+        private const val TWO_KINDS = "Part of your YEC is shielded and part of it is transparent. " +
+            "One payment can only use one of them, so send a smaller amount."
         private const val CHECK_FIRST =
             "Check the transaction list before you send it again, because it may still go out."
         private const val OUTDATED =
@@ -88,6 +100,13 @@ class YcashBackendImpl(
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var syncJob: Job? = null
+
+    private val shielded = ZcashSdkBackendImpl(
+        context, seedBytes, servers, seedCreationTimeSeconds, ZcashSdkBackendImpl.Chain.YCASH
+    ).also { backend ->
+        // Its payments can spend transparent coins, and appear in the same list
+        backend.setUpdateListener { scope.launch { lock.withLock { if (synced) publish(true) } } }
+    }
 
     /** Guards everything below it that isn't volatile. */
     private val lock = Mutex()
@@ -123,12 +142,14 @@ class YcashBackendImpl(
     // ---- Sync ---------------------------------------------------------------
 
     override fun startSync() {
+        shielded.startSync()
         if (syncJob?.isActive == true) return
         loading = true
         syncJob = scope.launch { stayConnected() }
     }
 
     override fun stopSync() {
+        shielded.stopSync()
         syncJob?.cancel()
         syncJob = null
         connected = false
@@ -290,17 +311,36 @@ class YcashBackendImpl(
         }
     }
 
+    /** The transparent coins that no payment is using. */
+    private fun freeCoins(): List<TransparentCoins.Coin> {
+        val used = pending.values.flatMap { it.spends }.toSet() +
+                shielded.unmined.flatMap { TransparentCoins.spentBy(it) }
+        return utxos.filter { it.outpoint() !in used }
+    }
+
+    /** Puts both kinds of transactions in one list, newest first. */
+    private fun merge(own: List<ZcashSdkTransaction>): List<ZcashSdkTransaction> {
+        // What moves between the kinds is in both lists, and only the shielded one knows it all
+        val moves = (mined.mapValues { it.value.raw } + pending.mapValues { it.value.raw })
+            .filterValues { TransparentCoins.isShielded(it) }.keys
+        val other = shielded.getTransactions()
+        val otherIds = other.map { it.hashAsString }.toSet()
+        val kept = own.filter { it.hashAsString !in moves || it.hashAsString !in otherIds }
+        val keptIds = kept.map { it.hashAsString }.toSet()
+        return (kept + other.filter { it.hashAsString !in keptIds })
+            .sortedByDescending { if (it.appearedAtChainHeight > 0) it.appearedAtChainHeight else Int.MAX_VALUE }
+    }
+
     /** Updates what the screens show. */
-    private fun publish() {
+    private fun publish(always: Boolean = false) {
         val main = chains.first { it.coin == COIN_TYPES[0] && it.chain == TransparentCoins.EXTERNAL }
         address = main.keys[main.lastUsed + 1].address
 
-        val used = pending.values.flatMap { it.spends }.toSet()
-        val free = utxos.filter { it.outpoint() !in used }
+        val free = freeCoins()
         val all = pending.filterKeys { it !in mined }.map { (id, p) -> Triple(id, p.raw, -1L) } +
                 mined.entries.sortedByDescending { it.value.height }
                     .map { (id, m) -> Triple(id, m.raw, m.height) }
-        val list = coins.history(all.map { it.second }).zip(all) { entry, (id, _, height) ->
+        val list = merge(coins.history(all.map { it.second }).zip(all) { entry, (id, _, height) ->
             val outgoing = entry.net < 0
             ZcashSdkTransaction(
                 YcashMain.get(), entry.txId,
@@ -311,7 +351,7 @@ class YcashBackendImpl(
             ).apply {
                 if (height > 0) depthInBlocks = maxOf(tip - height + 1, 1L).toInt()
             }
-        }
+        })
         // Change of a payment that isn't mined yet still belongs to the user
         val total = free.sumOf { it.value } +
                 pending.filterKeys { it !in mined }.values.sumOf { it.change }
@@ -320,35 +360,35 @@ class YcashBackendImpl(
         balance = total
         spendable = now
         transactions = list
-        if (changed) notifyUpdated()
+        if (changed || always) notifyUpdated()
     }
 
     private fun shown(list: List<ZcashSdkTransaction>) =
-        list.map { listOf(it.hashAsString, minOf(it.depthInBlocks, SHOWN_DEPTH), it.valueZatoshi) }
+        list.map { listOf(it.hashAsString, minOf(it.depthInBlocks, SHOWN_DEPTH), it.valueZatoshi, it.confidenceType) }
 
     // ---- State --------------------------------------------------------------
 
     override fun getReceiveAddress(): String? = address
     override fun getTransparentAddress(): String? = address
-    override fun getSaplingAddress(): String? = null
-    override fun getBalanceZatoshi(): Long = balance
-    override fun getSpendableZatoshi(): Long = spendable
-    override fun getTransparentZatoshi(): Long = 0L // all of it can be spent as it is
+    override fun getSaplingAddress(): String? = shielded.getSaplingAddress()
+    override fun getBalanceZatoshi(): Long =
+        balance + shielded.getBalanceZatoshi() - shielded.getTransparentZatoshi()
+    override fun getSpendableZatoshi(): Long = maxOf(spendable, shielded.getSpendableZatoshi())
+    override fun getTransparentZatoshi(): Long = minOf(spendable, shielded.getTransparentZatoshi())
     override fun isConnected(): Boolean = connected
     override fun isLoading(): Boolean = loading
-    override fun getSyncProgressTenths(): Int = if (synced) 1000 else 0
-    override fun getLastErrorMessage(): String? = lastError
+    override fun getSyncProgressTenths(): Int = if (synced) shielded.getSyncProgressTenths() else 0
+    override fun getBlocksLeft(): Long = shielded.getBlocksLeft()
+    override fun isScanFailing(): Boolean = shielded.isScanFailing()
+    override fun getLastErrorMessage(): String? = lastError ?: shielded.getLastErrorMessage()
     override fun getTransactions(): List<ZcashSdkTransaction> = transactions
+
+    override fun rescanFrom(epochSeconds: Long) = shielded.rescanFrom(epochSeconds)
 
     // ---- Sending ------------------------------------------------------------
 
-    private fun freeCoins(): List<TransparentCoins.Coin> {
-        if (!synced) throw UserException(NOT_RUNNING)
-        val used = pending.values.flatMap { it.spends }.toSet()
-        return utxos.filter { it.outpoint() !in used }
-    }
-
     private fun plan(recipient: String, zatoshi: Long): TransparentCoins.Plan = try {
+        if (!synced) throw UserException(NOT_RUNNING)
         coins.plan(freeCoins(), recipient, zatoshi)
     } catch (e: TransparentCoins.NotEnoughException) {
         throw UserException(NOT_ENOUGH)
@@ -356,19 +396,53 @@ class YcashBackendImpl(
         throw UserException("This Ycash payment couldn't be created. Check the address and amount.")
     }
 
-    override fun estimateFee(recipient: String, zatoshi: Long): Long = runBlocking(Dispatchers.IO) {
-        if (!synced) throw UserException(NOT_RUNNING)
-        lock.withLock { plan(recipient, zatoshi).fee }
+    /** Chooses the coins for a payment. The lock must be held. */
+    private fun sourceFor(recipient: String, zatoshi: Long): Source {
+        val transparent = TransparentCoins.maxSendable(freeCoins())
+        val private = shielded.getSpendableZatoshi()
+        return when {
+            YcashMain.isShielded(recipient) -> when {
+                private > zatoshi -> Source.SHIELDED
+                transparent >= zatoshi -> throw UserException(SHIELD_FIRST)
+                else -> throw UserException(NOT_ENOUGH)
+            }
+            transparent >= zatoshi -> Source.TRANSPARENT
+            private > zatoshi -> Source.SHIELDED
+            transparent + private > zatoshi -> throw UserException(TWO_KINDS)
+            else -> throw UserException(NOT_ENOUGH)
+        }
     }
 
-    override fun estimateMaxSendable(recipient: String): Long = runBlocking(Dispatchers.IO) {
-        if (!synced) throw UserException(NOT_RUNNING)
-        lock.withLock { TransparentCoins.maxSendable(freeCoins()) }
-            .also { if (it <= 0) throw UserException(NOT_ENOUGH) }
+    override fun estimateFee(recipient: String, zatoshi: Long): Long {
+        val fee = runBlocking(Dispatchers.IO) {
+            if (!synced) throw UserException(NOT_RUNNING)
+            lock.withLock {
+                if (sourceFor(recipient, zatoshi) == Source.TRANSPARENT) plan(recipient, zatoshi).fee
+                else null
+            }
+        }
+        return fee ?: shielded.estimateFee(recipient, zatoshi)
+    }
+
+    override fun estimateMaxSendable(recipient: String): Long {
+        val transparent = runBlocking(Dispatchers.IO) {
+            if (!synced) throw UserException(NOT_RUNNING)
+            lock.withLock { TransparentCoins.maxSendable(freeCoins()) }
+        }
+        val private = shielded.getSpendableZatoshi()
+        if (YcashMain.isShielded(recipient)) {
+            if (private <= 0 && transparent > 0) throw UserException(SHIELD_FIRST)
+        } else if (transparent > 0 && transparent >= private) {
+            return transparent
+        }
+        if (private <= 0) throw UserException(NOT_ENOUGH)
+        return maxOf(shielded.estimateMaxSendable(recipient),
+            if (YcashMain.isShielded(recipient)) 0L else transparent)
     }
 
     override fun shieldTransparentFunds(callback: ZcashBackendDelegate.SendCallback) {
-        callback.onError(UserException("Ycash is spent from its transparent address"))
+        if (!synced) callback.onError(UserException(NOT_RUNNING))
+        else shielded.shieldTransparentFunds(callback)
     }
 
     override fun sendTo(
@@ -379,8 +453,12 @@ class YcashBackendImpl(
     ) {
         scope.launch {
             val txId = try {
-                if (!memo.isNullOrEmpty()) throw UserException("Memos need a shielded address")
-                lock.withLock { send(recipient, zatoshi) }
+                if (!memo.isNullOrEmpty()) throw UserException("Ycash memos aren't supported yet")
+                if (!synced) throw UserException(NOT_RUNNING)
+                lock.withLock {
+                    if (sourceFor(recipient, zatoshi) == Source.TRANSPARENT) send(recipient, zatoshi)
+                    else null
+                }
             } catch (e: CancellationException) {
                 callback.onError(UserException("Ycash was stopped while sending. $CHECK_FIRST"))
                 throw e
@@ -390,6 +468,10 @@ class YcashBackendImpl(
             } catch (t: Throwable) {
                 Log.e(TAG, "YEC send failed: ${t.javaClass.simpleName}")
                 callback.onError(UserException("The Ycash payment failed. $CHECK_FIRST"))
+                return@launch
+            }
+            if (txId == null) {
+                shielded.sendTo(recipient, zatoshi, null, callback)
                 return@launch
             }
             callback.onSuccess(txId)

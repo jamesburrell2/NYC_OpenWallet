@@ -299,7 +299,7 @@ public class SendFragment extends WalletFragment {
 
     private void updateBalance() {
         if (account != null) {
-            // Only confirmed, shielded ZEC can be sent
+            // The most that one payment can use
             lastBalance = account instanceof ZcashSdkWallet
                     ? ((ZcashSdkWallet) account).getSpendableBalance() : account.getBalance();
         }

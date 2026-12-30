@@ -30,6 +30,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/public_key_label"
                         style="@style/SecondaryText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
@@ -46,6 +47,7 @@
                         tools:text="xpub69NRFqFc4BnWv27US3sLhtiq2F2kbABKWPPynQLBBto9SN7mN3PLZboT74Lnk58Qudmi2hJbiPGVazPMNCsVxvzjJ2onFR23mANKHWy4WgN" />
 
                     <TextView
+                        android:id="@+id/public_key_warning"
                         style="@style/WarningText"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"

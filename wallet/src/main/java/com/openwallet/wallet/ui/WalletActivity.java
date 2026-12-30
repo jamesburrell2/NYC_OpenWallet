@@ -253,12 +253,13 @@ final public class WalletActivity extends BaseWalletActivity implements
     }
 
 
-    /** Shown at most once per process session. */
-    private static boolean zecUnlockPromptShown = false;
+    /** Whether the user declined to enter the password. They aren't asked again on their own. */
+    private static boolean zecUnlockDeclined = false;
+    @Nullable private android.app.Dialog zecUnlockDialog;
 
     /** Asks for the password again, after the user declined it. */
     void unlockForZcash() {
-        zecUnlockPromptShown = false;
+        zecUnlockDeclined = false;
         maybePromptUnlockForZcash();
     }
 
@@ -268,7 +269,9 @@ final public class WalletActivity extends BaseWalletActivity implements
      * can start (see ZecSeedCache). Declining just leaves ZEC paused.
      */
     private void maybePromptUnlockForZcash() {
-        if (zecUnlockPromptShown) return;
+        // Android closes the dialog when the screen turns or a phone unfolds, so an open question
+        // isn't an answer: the new activity asks again
+        if (zecUnlockDeclined || (zecUnlockDialog != null && zecUnlockDialog.isShowing())) return;
         final com.openwallet.core.wallet.Wallet wallet = getWalletApplication().getWallet();
         if (wallet == null || !wallet.isEncrypted()) return;
         if (com.openwallet.wallet.util.ZecSeedCache.get() != null) return;
@@ -280,21 +283,29 @@ final public class WalletActivity extends BaseWalletActivity implements
             }
         }
         if (!hasZec) return;
-        zecUnlockPromptShown = true;
 
         final android.widget.EditText passwordView = new android.widget.EditText(this);
         passwordView.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         passwordView.setHint(R.string.enter_password);
 
-        new DialogBuilder(this)
+        zecUnlockDialog = new DialogBuilder(this)
                 .setTitle(R.string.unlock_wallet_title)
                 .setMessage(R.string.zec_unlock_for_sync_message)
                 .setView(passwordView)
-                .setNegativeButton(R.string.button_cancel, null)
+                .setNegativeButton(R.string.button_cancel, (dialog, which) -> zecUnlockDeclined = true)
                 .setPositiveButton(R.string.button_ok, (dialog, which) ->
                         cacheZecSeedAsync(wallet, passwordView.getText().toString()))
-                .create().show();
+                .create();
+        zecUnlockDialog.setCanceledOnTouchOutside(false);
+        zecUnlockDialog.setOnCancelListener(dialog -> zecUnlockDeclined = true);
+        zecUnlockDialog.show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (zecUnlockDialog != null) zecUnlockDialog.dismiss();
+        super.onDestroy();
     }
 
     private void cacheZecSeedAsync(final com.openwallet.core.wallet.Wallet wallet, final String password) {
@@ -322,7 +333,6 @@ final public class WalletActivity extends BaseWalletActivity implements
                 } else {
                     Toast.makeText(WalletActivity.this,
                             R.string.unlocking_wallet_error_title, Toast.LENGTH_LONG).show();
-                    zecUnlockPromptShown = false;
                     // Ask again now. Without the password Zcash just looks disconnected.
                     if (!isFinishing() && !isDestroyed()) maybePromptUnlockForZcash();
                 }
@@ -772,13 +782,14 @@ final public class WalletActivity extends BaseWalletActivity implements
         }
     }
 
-    private void explainZecScanStart() {
+    void explainZecScanStart() {
         WalletAccount account = getAccount(lastAccountId);
         if (!(account instanceof ZcashSdkWallet)) return;
         final ZcashSdkWallet zec = (ZcashSdkWallet) account;
         DialogBuilder dialog = new DialogBuilder(this);
-        dialog.setTitle(R.string.action_zec_scan_start);
-        dialog.setMessage(R.string.zec_scan_start_message);
+        final String coin = zec.getCoinType().getName();
+        dialog.setTitle(getString(R.string.action_zec_scan_start, coin));
+        dialog.setMessage(getString(R.string.zec_scan_start_message, coin));
         dialog.setNegativeButton(R.string.button_cancel, null);
         dialog.setPositiveButton(R.string.zec_scan_start_choose, (d, which) -> chooseZecScanStart(zec));
         dialog.create().show();
@@ -792,7 +803,8 @@ final public class WalletActivity extends BaseWalletActivity implements
                     date.set(year, month, day);
                     try {
                         zec.rescanFrom(date.getTimeInMillis() / 1000L);
-                        Toast.makeText(this, R.string.zec_scan_start_done, Toast.LENGTH_LONG).show();
+                        Toast.makeText(this, getString(R.string.zec_scan_start_done,
+                                zec.getCoinType().getName()), Toast.LENGTH_LONG).show();
                     } catch (IllegalStateException e) {
                         Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show();
                     }
@@ -806,13 +818,14 @@ final public class WalletActivity extends BaseWalletActivity implements
         picker.show();
     }
 
-    /** Offers to move transparent ZEC to the shielded balance. Asks for the password if there is one. */
+    /** Offers to move transparent coins to the shielded balance. Asks for the password if there is one. */
     private void confirmShieldZec() {
         WalletAccount account = getAccount(lastAccountId);
         if (!(account instanceof ZcashSdkWallet)) return;
         final ZcashSdkWallet zec = (ZcashSdkWallet) account;
         if (zec.getTransparentBalance().isZero()) {
-            Toast.makeText(this, R.string.shield_zec_nothing, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.shield_zec_nothing,
+                    zec.getCoinType().getSymbol()), Toast.LENGTH_LONG).show();
             return;
         }
         final com.openwallet.core.wallet.Wallet wallet = getWalletApplication().getWallet();
@@ -827,7 +840,7 @@ final public class WalletActivity extends BaseWalletActivity implements
             passwordView = null;
         }
         DialogBuilder dialog = new DialogBuilder(this);
-        dialog.setTitle(R.string.action_shield_zec);
+        dialog.setTitle(getString(R.string.action_shield_zec, zec.getCoinType().getSymbol()));
         dialog.setMessage(getString(R.string.shield_zec_message,
                 zec.getTransparentBalance().toFriendlyString()));
         if (passwordView != null) dialog.setView(passwordView);
@@ -840,7 +853,8 @@ final public class WalletActivity extends BaseWalletActivity implements
     private void shieldZecAsync(final com.openwallet.core.wallet.Wallet wallet,
                                 final ZcashSdkWallet zec, @Nullable final String password) {
         final android.content.Context app = getApplicationContext();
-        Toast.makeText(app, R.string.shield_zec_working, Toast.LENGTH_LONG).show();
+        final String symbol = zec.getCoinType().getSymbol();
+        Toast.makeText(app, getString(R.string.shield_zec_working, symbol), Toast.LENGTH_LONG).show();
         // On its own thread, because it can take minutes and AsyncTasks run one after another
         new Thread(() -> {
             String result;
@@ -848,7 +862,7 @@ final public class WalletActivity extends BaseWalletActivity implements
                 zec.checkPassword(password == null ? null
                         : wallet.getKeyCrypter().deriveKey(password));
                 zec.shieldTransparentFunds();
-                result = app.getString(R.string.shield_zec_done);
+                result = app.getString(R.string.shield_zec_done, symbol);
             } catch (org.bitcoinj.crypto.KeyCrypterException e) {
                 result = app.getString(R.string.password_failed);
             } catch (Exception e) {

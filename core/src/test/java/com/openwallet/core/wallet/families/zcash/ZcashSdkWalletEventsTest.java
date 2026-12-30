@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 /** Note: {@code ZcashMain.get()} is a process-wide singleton; tests must not mutate its state. */
 public class ZcashSdkWalletEventsTest {
@@ -130,5 +131,18 @@ public class ZcashSdkWalletEventsTest {
         backend.connected = true;
         backend.fireUpdate();
         assertEquals(Arrays.asList("DISCONNECTED", "changed", "CONNECTED", "changed"), events);
+    }
+
+    @Test
+    public void connectionProblemShowsOnlyWhileDisconnected() {
+        ZcashSdkWallet wallet = new ZcashSdkWallet(type, "zcash.main:0");
+        assertNull(wallet.getConnectionProblem());
+        FakeZcashBackend backend = new FakeZcashBackend();
+        wallet.setBackend(backend);
+        backend.lastError = "Unable to reach any Zcash server";
+        backend.connected = false;
+        assertEquals("Unable to reach any Zcash server", wallet.getConnectionProblem());
+        backend.connected = true;
+        assertNull(wallet.getConnectionProblem());
     }
 }

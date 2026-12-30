@@ -67,6 +67,8 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
         NycServerConfigDialog.OnNycServerConfiguredListener {
     private static final Logger log = LoggerFactory.getLogger(BalanceFragment.class);
 
+    /** About half a year. A phone scans fewer than this while the user waits. */
+    private static final long LONG_SCAN_BLOCKS = 200_000;
     private static final int WALLET_CHANGED = 0;
     private static final int UPDATE_VIEW = 1;
     private static final int CLEAR_LABEL_CACHE = 2;
@@ -564,6 +566,7 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
         CharSequence text = null;
         boolean scanning = false;
         boolean paused = false;
+        boolean longScan = false;
         if (pocket instanceof com.openwallet.core.wallet.TransactionWatcherWallet) {
             int height = ((com.openwallet.core.wallet.TransactionWatcherWallet) pocket)
                     .getLastBlockSeenHeight();
@@ -578,11 +581,19 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
             long left = zec.getBlocksLeft();
             scanning = tenths >= 0 && tenths < 1000;
             paused = zec.isPaused() && com.openwallet.wallet.util.ZecSeedCache.get() == null;
+            String problem = zec.getConnectionProblem();
             if (paused) {
                 text = getString(R.string.sync_paused_locked);
+            } else if (problem != null) {
+                text = problem;
+            } else if (scanning && left > 0 && zec.isScanFailing()) {
+                text = getString(R.string.sync_failing,
+                        java.text.NumberFormat.getIntegerInstance().format(left));
             } else if (scanning && left > 0) {
                 text = getString(R.string.sync_syncing_blocks_left, tenths / 10f,
                         java.text.NumberFormat.getIntegerInstance().format(left));
+                longScan = left > LONG_SCAN_BLOCKS;
+                if (longScan) text = getString(R.string.sync_long, text);
             } else if (scanning) {
                 text = getString(R.string.sync_syncing_percent, tenths / 10f);
             } else if (tenths >= 1000) {
@@ -591,9 +602,14 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
         }
         // The phone may stop the scan when the screen turns off, and a first scan takes hours
         syncStatus.setKeepScreenOn(scanning);
-        syncStatus.setOnClickListener(!paused ? null : v -> {
-            if (getActivity() instanceof WalletActivity) {
-                ((WalletActivity) getActivity()).unlockForZcash();
+        final boolean unlock = paused;
+        syncStatus.setOnClickListener(!paused && !longScan ? null : v -> {
+            if (!(getActivity() instanceof WalletActivity)) return;
+            WalletActivity activity = (WalletActivity) getActivity();
+            if (unlock) {
+                activity.unlockForZcash();
+            } else {
+                activity.explainZecScanStart();
             }
         });
         if (text != null) {

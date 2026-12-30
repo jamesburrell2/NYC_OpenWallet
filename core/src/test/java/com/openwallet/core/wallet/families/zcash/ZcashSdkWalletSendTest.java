@@ -125,6 +125,16 @@ public class ZcashSdkWalletSendTest {
                 fail("Should ask for the right password");
             } catch (KeyCrypterException expected) { }
         }
+        // Some wrong keys decrypt the recovery phrase to other text by chance
+        java.util.Random random = new java.util.Random(1);
+        for (int i = 0; i < 3000; i++) {
+            byte[] key = new byte[32];
+            random.nextBytes(key);
+            try {
+                wallet.getSeedBytes(new KeyParameter(key));
+                fail("Should reject every wrong key");
+            } catch (KeyCrypterException expected) { }
+        }
         req.aesKey = right;
         zec.completeAndSignTx(req);
     }

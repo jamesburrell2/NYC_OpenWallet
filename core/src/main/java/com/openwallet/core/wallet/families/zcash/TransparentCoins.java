@@ -162,6 +162,24 @@ public class TransparentCoins {
     // ---- History ------------------------------------------------------------
 
     /**
+     * Whether a transaction moves coins into or out of a shielded pool.
+     *
+     * @throws IllegalArgumentException if it can't be read
+     */
+    public static boolean isShielded(byte[] raw) {
+        return new ZcashTxReader(raw).shielded;
+    }
+
+    /**
+     * What a transaction spends, in the form of {@link Coin#outpoint()}.
+     *
+     * @throws IllegalArgumentException if it can't be read
+     */
+    public static List<String> spentBy(byte[] raw) {
+        return new ZcashTxReader(raw).inputs;
+    }
+
+    /**
      * Works out what each transaction did, in the order given.
      *
      * @throws IllegalArgumentException if a transaction can't be read

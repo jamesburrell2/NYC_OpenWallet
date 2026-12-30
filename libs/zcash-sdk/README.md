@@ -16,6 +16,28 @@ since the NU7 and NU8 network upgrades.
   Last, it adds `Synchronizer.refreshTransparentHistory()`, because the SDK only looks for
   transparent coins that are still unspent and would leave older payments out of the history.
 
+## Ycash
+
+The patch also adds the network `ZcashNetwork.Ycash`, which uses a native library of its own. The
+Zcash library is the same as without it. `ycash-lib/` holds what the Ycash library is made of:
+
+- `patches/`: `zcash_protocol` 0.12.1 and `zcash_address` 0.15.1 with Ycash's upgrade heights,
+  coin type and address prefixes in the place of Zcash's. Compare them
+  with the published versions to see the changes. The tests inside these two packages still
+  expect the Zcash values.
+- `generate.py`: copies the Rust and Kotlin code of the Zcash library under other names, and sends
+  change to Sapling, because Ycash has no Orchard.
+- `tree_sizes.rs`: works out the size of the Sapling tree, which Ycash's servers don't report.
+- `checkpoints/`: the Sapling tree after every 10,000th block, from a server's `GetTreeState`.
+  Later ones aren't required, but make a new wallet's first scan shorter.
+- `check/`: tests with real Ycash blocks and transactions. Run `cargo test` there after changes.
+
+Ycash's servers don't report subtree roots either, so its blocks are scanned from the oldest to the
+newest. Scanning the newest first, as for Zcash, fails at the end of a tree section.
+
+When Ycash schedules a network upgrade, its height and branch id must be added to `patches/`, or
+payments stop working.
+
 ## Building it again
 
 You need JDK 17, the Android SDK with NDK 27.0.12077973, and Rust 1.92.0 with the
@@ -25,6 +47,7 @@ You need JDK 17, the Android SDK with NDK 27.0.12077973, and Rust 1.92.0 with th
 git clone https://github.com/zecrocks/zcash-android-wallet-sdk && cd zcash-android-wallet-sdk
 git checkout "$(cat <this folder>/SOURCE_COMMIT)"
 git apply <this folder>/openwallet.patch
+cp -r <this folder>/ycash-lib . && python3 ycash-lib/generate.py
 RUSTUP_TOOLCHAIN=1.92.0 ./gradlew -I <this folder>/unsigned.init.gradle publishToMavenLocal \
   -PIS_SNAPSHOT=false -PLIBRARY_VERSION=5.0.0-openwallet.1 -Dmaven.repo.local=<this folder>/maven
 ```

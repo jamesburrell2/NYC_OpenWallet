@@ -42,11 +42,11 @@
         {
           "name": "zcash-android-sdk-5.0.0-openwallet.1.aar",
           "url": "zcash-android-sdk-5.0.0-openwallet.1.aar",
-          "size": 3455510,
-          "sha512": "93870529321b5132bcf8022616bde401f4b151865fb5a67331718e6640ca99a98abe6e2a86af54decb8978412bd35a4409f107d227d7a4a733a543d3e4fd286c",
-          "sha256": "85350799b23969695c2f9ba07178ee4d8a76dbeb128634c6803f174e7d8daae9",
-          "sha1": "75464e125624c4bb2d0a33a2b895d32edbacaa1f",
-          "md5": "4c683849fa88616e7115575d4f23a2c4"
+          "size": 3650982,
+          "sha512": "c1bdede0b0ee18d6b2a74f99879016eda12c97e9cb87bb6e2ac1c84f73a384321b2ef203bde4612a652c15b1c4e0ac260b394700446f96ef8b55c1f41fcf6176",
+          "sha256": "cad622c24fb3d777cd2832083e9495a9696c3d6e4137708232928e7d01ecccfa",
+          "sha1": "79c0ee5c254dc9d4646b027f9ab99d796425696e",
+          "md5": "8b2b64aa2658737cf6988704942d1b45"
         }
       ]
     },
@@ -62,6 +62,13 @@
         {
           "group": "rocks.zec.android",
           "module": "zcash-android-backend",
+          "version": {
+            "requires": "5.0.0-openwallet.1"
+          }
+        },
+        {
+          "group": "rocks.zec.android",
+          "module": "ycash-android-backend",
           "version": {
             "requires": "5.0.0-openwallet.1"
           }
@@ -162,11 +169,11 @@
         {
           "name": "zcash-android-sdk-5.0.0-openwallet.1.aar",
           "url": "zcash-android-sdk-5.0.0-openwallet.1.aar",
-          "size": 3455510,
-          "sha512": "93870529321b5132bcf8022616bde401f4b151865fb5a67331718e6640ca99a98abe6e2a86af54decb8978412bd35a4409f107d227d7a4a733a543d3e4fd286c",
-          "sha256": "85350799b23969695c2f9ba07178ee4d8a76dbeb128634c6803f174e7d8daae9",
-          "sha1": "75464e125624c4bb2d0a33a2b895d32edbacaa1f",
-          "md5": "4c683849fa88616e7115575d4f23a2c4"
+          "size": 3650982,
+          "sha512": "c1bdede0b0ee18d6b2a74f99879016eda12c97e9cb87bb6e2ac1c84f73a384321b2ef203bde4612a652c15b1c4e0ac260b394700446f96ef8b55c1f41fcf6176",
+          "sha256": "cad622c24fb3d777cd2832083e9495a9696c3d6e4137708232928e7d01ecccfa",
+          "sha1": "79c0ee5c254dc9d4646b027f9ab99d796425696e",
+          "md5": "8b2b64aa2658737cf6988704942d1b45"
         }
       ]
     },
@@ -182,11 +189,11 @@
         {
           "name": "zcash-android-sdk-5.0.0-openwallet.1-sources.jar",
           "url": "zcash-android-sdk-5.0.0-openwallet.1-sources.jar",
-          "size": 273176,
-          "sha512": "f8b9000641f6021444ed38285b7f65d344fb95bade23410885b58707edb1eee60ec0e06c2914d2e304713fafa5987792e84ce85b1675f8822beac56c6476b8fa",
-          "sha256": "9eff687979d72455a5d57f8030a53bd479d3f8b8faef739fdebf3e38f1cfb1cb",
-          "sha1": "1b7866bc6b612a36b0fe47db479679f767a29c99",
-          "md5": "f8700671eb329b6016c2b9ccfa5d6bcd"
+          "size": 273641,
+          "sha512": "0772c6244e2b7765ee3178cf8709693174b7e7dc9ddc0994abadf62948ec2a879c93cdc8b0ca08abfc3d36f4ee49312524231bb468e353d41f3f08d8da8dcca7",
+          "sha256": "ecccd64538449d57dd801400ad04be6c174ce2478014f64acb1b38c97935bcc9",
+          "sha1": "5db575f832dacfeb8653984331365555598629b8",
+          "md5": "5752f5e1ac1805cf2ca602da4567bd79"
         }
       ]
     },
@@ -202,11 +209,11 @@
         {
           "name": "zcash-android-sdk-5.0.0-openwallet.1-javadoc.jar",
           "url": "zcash-android-sdk-5.0.0-openwallet.1-javadoc.jar",
-          "size": 1463747,
-          "sha512": "a3cbcd77ba3644f831b5f5c090e17fae3fce5f959876caf26251635b4e3a5deacc3262b62b81abbc91964eebb87622e077010c0e3482f1be33d8e9432f032f6d",
-          "sha256": "214e44b8c5efa24cc76273658f195695ef8f0d2c7394ac092eee37e8a8a32650",
-          "sha1": "e989a1be6ae42eeb62a1ea21a9736489f929e8d8",
-          "md5": "1ee380b40fce107281820c76c1acc5b9"
+          "size": 1464374,
+          "sha512": "29c3cfe5f085e855bae31cabdd5172f86a56d2d1626882c0b22cfbd6136858b9adc8ad1e9db6f4514b66a27b32119a85c5878e3f4f2f2c3dabfc75cf23378dfc",
+          "sha256": "ff3828ad29a06118568fb0bb4566c0a0af9e551eb76adcb9b85105c4d7e3b5f1",
+          "sha1": "0dff424e8e586a87a6d5a4a1329456edeca50f2f",
+          "md5": "51405f0fd590dd88ded6abafcfb3c43d"
         }
       ]
     }

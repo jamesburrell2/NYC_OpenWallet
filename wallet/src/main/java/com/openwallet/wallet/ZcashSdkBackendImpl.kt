@@ -1,6 +1,7 @@
 package com.openwallet.wallet
 
 import android.content.Context
+import android.os.SystemClock
 import android.util.Log
 import cash.z.ecc.android.sdk.CloseableSynchronizer
 import cash.z.ecc.android.sdk.SdkSynchronizer
@@ -26,6 +27,8 @@ import co.electriccoin.lightwallet.client.LightWalletClient
 import co.electriccoin.lightwallet.client.model.BlockHeightUnsafe
 import co.electriccoin.lightwallet.client.model.LightWalletEndpoint
 import co.electriccoin.lightwallet.client.model.Response
+import com.openwallet.core.coins.CoinType
+import com.openwallet.core.coins.YcashMain
 import com.openwallet.core.coins.ZcashMain
 import com.openwallet.core.wallet.families.zcash.ZcashBackendDelegate
 import com.openwallet.core.wallet.families.zcash.ZcashSdkTransaction
@@ -58,7 +61,7 @@ import kotlin.math.abs
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * Runs the Zcash SDK for one wallet seed: keeps it connected to a working lightwalletd server,
+ * Runs the Zcash SDK for one wallet seed on Zcash or Ycash: keeps it connected to a working lightwalletd server,
  * finds the seed's accounts, and plans, creates and sends payments.
  *
  * Logs never contain addresses, amounts, transaction ids or keys.
@@ -68,10 +71,33 @@ class ZcashSdkBackendImpl(
     private val seedBytes: ByteArray,
     private val servers: List<HostPort>,
     private val seedCreationTimeSeconds: Long = 0L,
+    private val chain: Chain = Chain.ZCASH,
 ) : ZcashBackendDelegate {
 
     /** A single lightwalletd endpoint to try (host, port). */
     data class HostPort(val host: String, val port: Int)
+
+    /** What differs between the networks. */
+    enum class Chain(
+        val network: ZcashNetwork,
+        val coin: CoinType,
+        val alias: String,
+        val prefs: String,
+        /** The first block that can hold coins of a wallet seed. */
+        val firstHeight: Long,
+        /** Blocks take 75 instead of 150 seconds since this one. */
+        val blossomHeight: Long,
+    ) {
+        ZCASH(ZcashNetwork.Mainnet, ZcashMain.get(), "openwallet_zec", "zec_sdk_prefs",
+            419_200L, 653_600L),
+
+        /** Its keys have a path of their own, so they can't have been used before it split off. */
+        YCASH(ZcashNetwork.Ycash, YcashMain.get(), "openwallet_yec", "yec_sdk_prefs",
+            570_000L, 1_100_000L);
+
+        val title: String get() = coin.name
+        val symbol: String get() = coin.symbol
+    }
 
     /** Thrown when the on-disk SDK database can't be prepared for the current seed. */
     private class SeedDatabaseException(message: String) : Exception(message)
@@ -83,8 +109,6 @@ class ZcashSdkBackendImpl(
 
     companion object {
         private const val TAG = "ZcashSdkBackend"
-        private const val SDK_ALIAS = "openwallet_zec"
-        private const val PREFS_NAME = "zec_sdk_prefs"
         private const val KEY_INITIALIZED = "wallet_initialized"
         private const val KEY_SEED_FP = "seed_fingerprint"
         private const val KEY_BIRTHDAY = "birthday_height"
@@ -111,9 +135,11 @@ class ZcashSdkBackendImpl(
 
         /** Prefix; ends with a height. The time of a block that the SDK didn't scan. */
         private const val KEY_BLOCK_TIME = "block_time_"
-        private const val BLOSSOM_HEIGHT = 653_600L // blocks take 75 instead of 150 seconds since
         private const val BLOCK_TIME_TIMEOUT = 15_000L
         private const val BLOCKS_LEFT_INTERVAL = 5_000L
+
+        /** Most failures, such as one while the scan restarts, are over before this. */
+        private const val SHOW_FAILURE_AFTER = 60_000L
 
         /** Servers asked at once. Asking all of them would show this device to more operators. */
         private const val PROBE_BATCH = 3
@@ -131,11 +157,12 @@ class ZcashSdkBackendImpl(
         /** Depth beyond which another confirmation isn't worth redrawing the list for. */
         private const val SHOWN_DEPTH = 10
 
-        private const val NOT_RUNNING = "Zcash isn't running yet. Wait for it to sync."
-        private const val NOT_ENOUGH = "There isn't enough spendable ZEC for this amount and its fee."
         private const val CHECK_FIRST =
             "Check the transaction list before you send it again, because it may still go out."
     }
+
+    private val notRunning = "${chain.title} isn't running yet. Wait for it to sync."
+    private val notEnough = "There isn't enough spendable ${chain.symbol} for this amount and its fee."
 
     // Final safety net: an uncaught exception in ANY coroutine launched on this scope
     // would otherwise reach the thread's default handler and crash the whole app. The
@@ -143,8 +170,8 @@ class ZcashSdkBackendImpl(
     // degrade to a logged, user-visible error instead of a crash. (No PII: class name only.)
     private val crashGuard = CoroutineExceptionHandler { _, throwable ->
         if (throwable is CancellationException) return@CoroutineExceptionHandler
-        Log.e(TAG, "Uncaught ZEC sync coroutine error: ${throwable.javaClass.simpleName}")
-        fail("ZEC sync error: ${throwable.javaClass.simpleName}")
+        Log.e(TAG, "Uncaught ${chain.symbol} sync coroutine error: ${throwable.javaClass.simpleName}")
+        fail("${chain.symbol} sync error: ${throwable.javaClass.simpleName}")
     }
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + crashGuard)
     private var syncJob: Job? = null
@@ -155,14 +182,20 @@ class ZcashSdkBackendImpl(
     @Volatile private var cachedAddress: String? = null
     @Volatile private var cachedTAddress: String? = null
     @Volatile private var cachedSaplingAddress: String? = null
+    @Volatile private var cachedViewingKey: String? = null
     @Volatile private var cachedBalance: Long = 0L
     @Volatile private var cachedSpendable: Long = 0L
     @Volatile private var cachedTransparent: Long = 0L
     @Volatile private var cachedTransactions: List<ZcashSdkTransaction> = emptyList()
+    /** Transactions that aren't in a block yet, as far as their bytes are known. */
+    @Volatile var unmined: List<ByteArray> = emptyList()
+        private set
     @Volatile private var connected: Boolean = false
     @Volatile private var loading: Boolean = false
     @Volatile private var syncProgressTenths: Int = 0
     @Volatile private var blocksLeft: Long = -1L
+    /** When scanning first failed without getting any further since, or 0. */
+    @Volatile private var failingSince: Long = 0L
     @Volatile private var updateListener: ZcashBackendDelegate.UpdateListener? = null
     @Volatile private var lastError: String? = null
 
@@ -187,7 +220,7 @@ class ZcashSdkBackendImpl(
         notifyUpdated()
     }
 
-    private fun prefs() = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private fun prefs() = context.getSharedPreferences(chain.prefs, Context.MODE_PRIVATE)
 
     private fun seedFingerprint(): String {
         val digest = java.security.MessageDigest.getInstance("SHA-256").digest(seedBytes)
@@ -204,7 +237,7 @@ class ZcashSdkBackendImpl(
             loading = true
             if (servers.isEmpty()) {
                 // Should be unreachable: Constants.DEFAULT_COINS_SERVERS always lists ZEC servers.
-                fail("No Zcash servers configured")
+                fail("No ${chain.title} servers configured")
                 return@launch
             }
             stayConnected()
@@ -218,7 +251,7 @@ class ZcashSdkBackendImpl(
         while (isActive) {
             val usable = findServers()
             if (usable.isEmpty()) {
-                fail("Unable to reach any Zcash server")
+                fail("Unable to reach any ${chain.title} server")
             } else {
                 val server = usable[skip % usable.size]
                 try {
@@ -239,13 +272,13 @@ class ZcashSdkBackendImpl(
                 } catch (e: CancellationException) {
                     throw e // never swallow coroutine cancellation
                 } catch (e: SeedDatabaseException) {
-                    fail(e.message ?: "Zcash database error")
+                    fail(e.message ?: "${chain.title} database error")
                     return@coroutineScope // another server can't fix this
                 } catch (t: Throwable) {
                     // Throwable, not Exception: dependency/linkage Errors (e.g. a library
                     // version conflict) must degrade to "connection failed", not kill the app.
-                    Log.e(TAG, "ZEC failed on ${server.host}: ${t.javaClass.simpleName}")
-                    fail("Zcash error: ${t.javaClass.simpleName}")
+                    Log.e(TAG, "${chain.symbol} failed on ${server.host}: ${t.javaClass.simpleName}")
+                    fail("${chain.title} error: ${t.javaClass.simpleName}")
                 }
                 skip++
             }
@@ -258,7 +291,7 @@ class ZcashSdkBackendImpl(
     private suspend fun findServers(): List<HostPort> {
         val reports = mutableListOf<ZcashServerSelector.Report<HostPort>>()
         // A server behind the SDK's bundled checkpoint is stuck, even if it's the only one
-        runCatching { BlockHeight.ofLatestCheckpoint(context, ZcashNetwork.Mainnet).value }
+        runCatching { BlockHeight.ofLatestCheckpoint(context, chain.network).value }
             .getOrNull()?.let { checkpoint ->
                 for (batch in servers.chunked(PROBE_BATCH)) {
                     reports += coroutineScope { batch.map { async { probe(it) } }.awaitAll() }
@@ -278,7 +311,7 @@ class ZcashSdkBackendImpl(
             when (val r = withTimeoutOrNull(PROBE_TIMEOUT) { client.getServerInfo() }) {
                 is Response.Success -> ZcashServerSelector.Report(
                     server,
-                    r.result.matchingNetwork(ZcashNetwork.Mainnet.networkName),
+                    r.result.matchingNetwork(chain.network.networkName),
                     r.result.blockHeightUnsafe.value,
                 )
                 else -> null
@@ -300,8 +333,8 @@ class ZcashSdkBackendImpl(
         val outdated = stored.getBoolean(KEY_INITIALIZED, false) &&
                 stored.getInt(KEY_SCAN_GENERATION, 0) != SCAN_GENERATION
         if (otherSeed || outdated) {
-            Log.i(TAG, if (otherSeed) "Seed changed; erasing ZEC database"
-                else "ZEC database to be rebuilt from the chain")
+            Log.i(TAG, if (otherSeed) "Seed changed; erasing ${chain.symbol} database"
+                else "${chain.symbol} database to be rebuilt from the chain")
             eraseDatabase()
             if (otherSeed) prefs().edit().remove(KEY_SCAN_START).commit()
         }
@@ -309,16 +342,17 @@ class ZcashSdkBackendImpl(
             newSynchronizer(server)
         } catch (e: InitializeException) {
             if (!prefs().getBoolean(KEY_INITIALIZED, false)) throw e
-            Log.w(TAG, "ZEC database unusable (${e.javaClass.simpleName}); rebuilding from the chain")
+            Log.w(TAG, "${chain.symbol} database unusable (${e.javaClass.simpleName}); rebuilding from the chain")
             eraseDatabase()
             newSynchronizer(server)
         }
         try {
             val account = sortedAccounts(sync).firstOrNull()
-                ?: throw SeedDatabaseException("The Zcash database has no account")
+                ?: throw SeedDatabaseException("The ${chain.title} database has no account")
             cachedAddress = sync.getUnifiedAddress(account)
             cachedTAddress = sync.getTransparentAddress(account)
             cachedSaplingAddress = runCatching { sync.getSaplingAddress(account) }.getOrNull()
+            cachedViewingKey = account.ufvk
             // Address availability is user-visible state (receive screen enables the
             // Unified/Shielded tabs from it) — don't wait for the first balance emission.
             notifyUpdated()
@@ -332,15 +366,15 @@ class ZcashSdkBackendImpl(
 
     private suspend fun eraseDatabase() {
         val erased = runCatching {
-            Synchronizer.erase(appContext = context, network = ZcashNetwork.Mainnet, alias = SDK_ALIAS)
+            Synchronizer.erase(appContext = context, network = chain.network, alias = chain.alias)
         }.onFailure {
             if (it is CancellationException) throw it
-            Log.e(TAG, "Failed to erase ZEC database: ${it.javaClass.simpleName}")
+            Log.e(TAG, "Failed to erase ${chain.symbol} database: ${it.javaClass.simpleName}")
         }.isSuccess
         if (!erased) {
             // Fail closed: initializing over a stale DB for a different seed
             // risks a corrupted balance/tx view. Retry on the next startSync().
-            throw SeedDatabaseException("Failed to erase the old Zcash database")
+            throw SeedDatabaseException("Failed to erase the old ${chain.title} database")
         }
         val scanStart = prefs().getLong(KEY_SCAN_START, 0L)
         prefs().edit().clear().putLong(KEY_SCAN_START, scanStart).commit()
@@ -348,6 +382,7 @@ class ZcashSdkBackendImpl(
         cachedSpendable = 0L
         cachedTransparent = 0L
         cachedTransactions = emptyList()
+        unmined = emptyList()
     }
 
     private suspend fun newSynchronizer(server: HostPort): CloseableSynchronizer {
@@ -365,17 +400,17 @@ class ZcashSdkBackendImpl(
         }
         val birthday = if (alreadyInitialized) storedBirthday() else estimateBirthday(isNew)
         val sync = Synchronizer.new(
-            alias = SDK_ALIAS,
+            alias = chain.alias,
             birthday = birthday,
             context = context,
             lightWalletEndpoint = LightWalletEndpoint(server.host, server.port, isSecure = true),
             setup = AccountCreateSetup(
-                accountName = "OpenWallet ZEC",
+                accountName = "OpenWallet ${chain.symbol}",
                 keySource = null,
                 seed = FirstClassByteArray(seedBytes),
             ),
             walletInitMode = initMode,
-            zcashNetwork = ZcashNetwork.Mainnet,
+            zcashNetwork = chain.network,
             isTorEnabled = false,
             isExchangeRateEnabled = false,
         )
@@ -391,7 +426,7 @@ class ZcashSdkBackendImpl(
     }
 
     private fun storedBirthday(): BlockHeight {
-        val floor = ZcashNetwork.Mainnet.saplingActivationHeight
+        val floor = BlockHeight.new(chain.firstHeight)
         return BlockHeight.new(maxOf(prefs().getLong(KEY_BIRTHDAY, floor.value), floor.value))
     }
 
@@ -400,18 +435,18 @@ class ZcashSdkBackendImpl(
      * the wallet's creation, else all of history.
      */
     private suspend fun estimateBirthday(isNew: Boolean): BlockHeight {
-        val floor = ZcashNetwork.Mainnet.saplingActivationHeight
+        val floor = BlockHeight.new(chain.firstHeight)
         val now = System.currentTimeMillis() / 1000L
         val start = prefs().getLong(KEY_SCAN_START, 0L).takeIf { it > 0L } ?: seedCreationTimeSeconds
         return when {
-            isNew -> BlockHeight.ofLatestCheckpoint(context, ZcashNetwork.Mainnet)
+            isNew -> BlockHeight.ofLatestCheckpoint(context, chain.network)
             // A creation time in the future means that a clock was wrong: scan everything rather
             // than skip the wallet's history
             start !in 1..now -> floor
             else -> SdkSynchronizer.estimateBirthdayHeight(
                 context,
                 kotlin.time.Instant.fromEpochSeconds(start - ONE_DAY_SECONDS),
-                ZcashNetwork.Mainnet,
+                chain.network,
             )
         }
     }
@@ -431,25 +466,25 @@ class ZcashSdkBackendImpl(
         val indexes = existing.mapNotNull { it.hdAccountIndex?.index }.toSet()
         val missing = (1 until count).filter { it.toLong() !in indexes }
         if (missing.isEmpty()) return true
-        val ufvks = DerivationTool.getInstance()
-            .deriveUnifiedFullViewingKeys(seedBytes, ZcashNetwork.Mainnet, count)
+        val ufvks = DerivationTool.getInstance(chain.network)
+            .deriveUnifiedFullViewingKeys(seedBytes, chain.network, count)
         for (i in missing) {
             try {
                 sync.importAccountByUfvk(
                     AccountImportSetup(
-                        accountName = "ZEC account $i",
+                        accountName = "${chain.symbol} account $i",
                         keySource = null,
                         purpose = AccountPurpose.Spending(seedFp, Zip32AccountIndex.new(i.toLong())),
                         ufvk = ufvks[i],
                         birthday = storedBirthday(),
                     )
                 )
-                Log.i(TAG, "Imported ZEC account $i")
+                Log.i(TAG, "Imported ${chain.symbol} account $i")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Usually needs more blocks first; tried again as the scan goes on
-                Log.w(TAG, "Import of ZEC account $i failed: ${e.javaClass.simpleName}")
+                Log.w(TAG, "Import of ${chain.symbol} account $i failed: ${e.javaClass.simpleName}")
                 return false
             }
         }
@@ -471,6 +506,7 @@ class ZcashSdkBackendImpl(
      * unspent. [loaded] holds the accounts that were done since connecting.
      */
     private suspend fun loadTransparentHistory(sync: Synchronizer, loaded: MutableSet<Long>) {
+        if (chain == Chain.YCASH) return // YcashBackendImpl keeps it
         // An older payment would make the SDK scan from there, against the user's choice of a start
         val since =
             if (prefs().getLong(KEY_SCAN_START, 0L) > 0L) storedBirthday() else BlockHeight.new(1L)
@@ -518,14 +554,20 @@ class ZcashSdkBackendImpl(
 
     /** About when a block was mined, for as long as its exact time isn't known. */
     private fun estimateBlockTime(height: Long, tip: Long): Long {
-        val fast = tip - maxOf(height, BLOSSOM_HEIGHT)
-        val slow = maxOf(BLOSSOM_HEIGHT - height, 0L)
+        val fast = tip - maxOf(height, chain.blossomHeight)
+        val slow = maxOf(chain.blossomHeight - height, 0L)
         return System.currentTimeMillis() / 1000L - maxOf(fast, 0L) * 75L - slow * 150L
     }
 
     /** Reports what the synchronizer finds. Returns once it has been disconnected for a while. */
     private suspend fun runUntilDisconnected(sync: Synchronizer, server: HostPort) = coroutineScope {
         val lost = CompletableDeferred<Unit>()
+        sync.onProcessorErrorHandler = { error ->
+            // Only the kind of error: its text can hold addresses or transactions
+            Log.w(TAG, "${chain.symbol} scan failed: ${error?.javaClass?.simpleName}")
+            if (failingSince == 0L) failingSince = SystemClock.elapsedRealtime()
+            true // try again
+        }
         val historyLoaded = mutableSetOf<Long>()
         val jobs = listOf(
             launch { collectGuarded("balance") {
@@ -549,11 +591,17 @@ class ZcashSdkBackendImpl(
             } },
             launch { collectGuarded("blocks left") {
                 sync.status.collectLatest { status ->
-                    if (status == Synchronizer.Status.SYNCED) blocksLeft = 0L
+                    if (status == Synchronizer.Status.SYNCED) {
+                        blocksLeft = 0L
+                        failingSince = 0L
+                    }
+                    var shownFailing = isScanFailing()
                     while (status == Synchronizer.Status.SYNCING) {
                         val left = sync.getUnscannedBlockCount()
-                        if (left != blocksLeft) {
+                        if (left < blocksLeft) failingSince = 0L
+                        if (left != blocksLeft || isScanFailing() != shownFailing) {
                             blocksLeft = left
+                            shownFailing = isScanFailing()
                             notifyUpdated()
                         }
                         delay(BLOCKS_LEFT_INTERVAL)
@@ -636,6 +684,8 @@ class ZcashSdkBackendImpl(
             .map { tx ->
                 mapTransaction(tx, recipients[tx.txId]?.firstNotNullOfOrNull { it.addressValue }, height)
             }
+        unmined = txs.filter { it.minedHeight == null && it.transactionState != TransactionState.Expired }
+            .mapNotNull { it.raw?.byteArray }
         val changed = mapped.map(::shownState) != cachedTransactions.map(::shownState)
         cachedTransactions = mapped
         if (changed) notifyUpdated()
@@ -659,7 +709,7 @@ class ZcashSdkBackendImpl(
             ?: mined?.let { m -> height?.let { estimateBlockTime(m, it.value) } }
             ?: firstSeen.getOrPut(txId) { System.currentTimeMillis() / 1000L }
         val result = ZcashSdkTransaction(
-            ZcashMain.get(),
+            chain.coin,
             txId,
             if (tx.isSentTransaction) maxOf(net - fee, 0L) else net,
             if (tx.isSentTransaction) fee else 0L,
@@ -689,8 +739,8 @@ class ZcashSdkBackendImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                Log.e(TAG, "ZEC $name collector error: ${t.javaClass.simpleName}")
-                lastError = "ZEC $name error: ${t.javaClass.simpleName}".take(200)
+                Log.e(TAG, "${chain.symbol} $name collector error: ${t.javaClass.simpleName}")
+                lastError = "${chain.symbol} $name error: ${t.javaClass.simpleName}".take(200)
                 notifyUpdated()
                 delay(MIN_RETRY)
             }
@@ -719,6 +769,7 @@ class ZcashSdkBackendImpl(
         stopSync()
         syncProgressTenths = 0
         blocksLeft = -1L
+        failingSince = 0L
         startSync()
         notifyUpdated()
     }
@@ -728,6 +779,7 @@ class ZcashSdkBackendImpl(
     override fun getReceiveAddress(): String? = cachedAddress
     override fun getTransparentAddress(): String? = cachedTAddress
     override fun getSaplingAddress(): String? = cachedSaplingAddress
+    override fun getViewingKey(): String? = cachedViewingKey
     override fun getBalanceZatoshi(): Long = cachedBalance
     override fun getSpendableZatoshi(): Long = cachedSpendable
     override fun getTransparentZatoshi(): Long = cachedTransparent
@@ -735,17 +787,20 @@ class ZcashSdkBackendImpl(
     override fun isLoading(): Boolean = loading
     override fun getSyncProgressTenths(): Int = syncProgressTenths
     override fun getBlocksLeft(): Long = blocksLeft
+    override fun isScanFailing(): Boolean = failingSince.let {
+        it != 0L && SystemClock.elapsedRealtime() - it >= SHOW_FAILURE_AFTER
+    }
     override fun getTransactions(): List<ZcashSdkTransaction> = cachedTransactions
 
     // ---- Sending ------------------------------------------------------------
 
-    private fun requireSynchronizer() = synchronizer ?: throw UserException(NOT_RUNNING)
+    private fun requireSynchronizer() = synchronizer ?: throw UserException(notRunning)
 
     /** Accounts that can cover {@code atLeast}, in order, with their balance. */
     private suspend fun fundedAccounts(
         sync: Synchronizer, atLeast: Long
     ): List<Pair<Account, AccountBalance>> {
-        val balances = sync.walletBalances.value ?: throw UserException(NOT_RUNNING)
+        val balances = sync.walletBalances.value ?: throw UserException(notRunning)
         return sortedAccounts(sync)
             .mapNotNull { account -> balances[account.accountUuid]?.let { account to it } }
             .filter { (_, balance) -> spendable(balance) >= atLeast }
@@ -754,7 +809,7 @@ class ZcashSdkBackendImpl(
     /** Plans a payment from the first account that can make it. */
     private suspend fun plan(sync: Synchronizer, recipient: String, zatoshi: Long): Plan {
         val funded = fundedAccounts(sync, zatoshi + MIN_FEE)
-        if (funded.isEmpty()) throw UserException(NOT_ENOUGH)
+        if (funded.isEmpty()) throw UserException(notEnough)
         // Since NU8, coins can't move into the Sapling pool from any other pool
         val usable = if (recipient.startsWith("zs1")) {
             funded.filter { (_, b) -> b.sapling.available.value >= zatoshi + MIN_FEE }
@@ -770,22 +825,22 @@ class ZcashSdkBackendImpl(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "ZEC proposal failed: ${e.javaClass.simpleName}")
+                Log.w(TAG, "${chain.symbol} proposal failed: ${e.javaClass.simpleName}")
                 error = e
             }
         }
         val reason = error?.message.orEmpty()
         throw UserException(when {
-            reason.contains("Insufficient balance") -> NOT_ENOUGH
+            reason.contains("Insufficient balance") -> notEnough
             reason.contains("sync required", ignoreCase = true) ||
-                    reason.contains("scan required", ignoreCase = true) -> NOT_RUNNING
-            else -> "This Zcash payment couldn't be created. Check the address and try again."
+                    reason.contains("scan required", ignoreCase = true) -> notRunning
+            else -> "This ${chain.title} payment couldn't be created. Check the address and try again."
         })
     }
 
     private fun <T> planBlocking(block: suspend (Synchronizer) -> T): T = runBlocking(Dispatchers.IO) {
         withTimeoutOrNull(PLAN_TIMEOUT) { block(requireSynchronizer()) }
-            ?: throw UserException("Zcash is busy syncing. Try again in a moment.")
+            ?: throw UserException("${chain.title} is busy syncing. Try again in a moment.")
     }
 
     override fun estimateFee(recipient: String, zatoshi: Long): Long = planBlocking { sync ->
@@ -803,7 +858,7 @@ class ZcashSdkBackendImpl(
             val fee = try {
                 plan(sync, recipient, most - guess).proposal.totalFeeRequired().value
             } catch (e: UserException) {
-                if (e.message != NOT_ENOUGH) throw e
+                if (e.message != notEnough) throw e
                 guess *= 2
                 continue
             }
@@ -815,32 +870,32 @@ class ZcashSdkBackendImpl(
                 most - guess
             }
         }
-        throw UserException(NOT_ENOUGH)
+        throw UserException(notEnough)
     }
 
     /** Signs and sends a plan. Returns the id of its last transaction. */
     private suspend fun execute(sync: Synchronizer, plan: Plan): String {
         val index = plan.account.hdAccountIndex
-            ?: throw UserException("This Zcash account can't be spent from")
-        val spendingKey = DerivationTool.getInstance().deriveUnifiedSpendingKey(
+            ?: throw UserException("This ${chain.title} account can't be spent from")
+        val spendingKey = DerivationTool.getInstance(chain.network).deriveUnifiedSpendingKey(
             seed = seedBytes,
-            network = ZcashNetwork.Mainnet,
+            network = chain.network,
             accountIndex = index,
         )
         // Some payments take more than one transaction, and all of them must be sent
         val results = sync.createProposedTransactions(plan.proposal, spendingKey).toList()
-        if (results.isEmpty()) throw UserException("No Zcash transaction was created")
+        if (results.isEmpty()) throw UserException("No ${chain.title} transaction was created")
         val failure = results.filterIsInstance<TransactionSubmitResult.Failure>().firstOrNull()
         if (failure != null) {
-            Log.e(TAG, "ZEC submit failed: grpc=${failure.grpcError} code=${failure.code}")
+            Log.e(TAG, "${chain.symbol} submit failed: grpc=${failure.grpcError} code=${failure.code}")
             throw UserException(
-                (if (failure.grpcError) "The Zcash server couldn't be reached. "
-                else "The Zcash network didn't accept this payment. ") + CHECK_FIRST)
+                (if (failure.grpcError) "The ${chain.title} server couldn't be reached. "
+                else "The ${chain.title} network didn't accept this payment. ") + CHECK_FIRST)
         }
         if (results.any { it !is TransactionSubmitResult.Success }) {
             throw UserException("Only part of this payment was sent. $CHECK_FIRST")
         }
-        Log.i(TAG, "ZEC sent in ${results.size} transaction(s)")
+        Log.i(TAG, "${chain.symbol} sent in ${results.size} transaction(s)")
         return results.last().txIdString()
     }
 
@@ -851,14 +906,14 @@ class ZcashSdkBackendImpl(
             val txId = try {
                 sendLock.withLock { block(requireSynchronizer()) }
             } catch (e: CancellationException) {
-                callback.onError(UserException("Zcash was stopped while sending. $CHECK_FIRST"))
+                callback.onError(UserException("${chain.title} was stopped while sending. $CHECK_FIRST"))
                 throw e
             } catch (e: UserException) {
                 callback.onError(e)
                 return@launch
             } catch (t: Throwable) {
-                Log.e(TAG, "ZEC send failed: ${t.javaClass.simpleName}")
-                callback.onError(UserException("The Zcash payment failed. $CHECK_FIRST"))
+                Log.e(TAG, "${chain.symbol} send failed: ${t.javaClass.simpleName}")
+                callback.onError(UserException("The ${chain.title} payment failed. $CHECK_FIRST"))
                 return@launch
             }
             callback.onSuccess(txId)
@@ -871,13 +926,13 @@ class ZcashSdkBackendImpl(
         memo: String?,
         callback: ZcashBackendDelegate.SendCallback,
     ) = launchSend(callback) { sync ->
-        if (!memo.isNullOrEmpty()) throw UserException("Zcash memos aren't supported yet")
+        if (!memo.isNullOrEmpty()) throw UserException("${chain.title} memos aren't supported yet")
         execute(sync, plan(sync, recipient, zatoshi))
     }
 
     override fun shieldTransparentFunds(callback: ZcashBackendDelegate.SendCallback) =
         launchSend(callback) { sync ->
-            val balances = sync.walletBalances.value ?: throw UserException(NOT_RUNNING)
+            val balances = sync.walletBalances.value ?: throw UserException(notRunning)
             var txId: String? = null
             for (account in sortedAccounts(sync)) {
                 val transparent = balances[account.accountUuid]?.unshielded?.value ?: 0L
@@ -886,6 +941,6 @@ class ZcashSdkBackendImpl(
                     ?: continue
                 txId = execute(sync, Plan(account, proposal))
             }
-            txId ?: throw UserException("There is too little transparent ZEC to shield")
+            txId ?: throw UserException("There is too little transparent ${chain.symbol} to shield")
         }
 }

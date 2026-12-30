@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- This module was also published with a richer model, Gradle metadata,  -->
+  <!-- which should be used instead. Do not delete the following line which  -->
+  <!-- is to indicate to Gradle or any Gradle module metadata file consumer  -->
+  <!-- that they should prefer consuming it instead. -->
+  <!-- do_not_remove: published-with-gradle-metadata -->
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>rocks.zec.android</groupId>
+  <artifactId>ycash-android-backend</artifactId>
+  <version>5.0.0-openwallet.1</version>
+  <packaging>aar</packaging>
+  <name>Zcash Android Wallet SDK</name>
+  <description>This lightweight SDK connects Android to Zcash, allowing third-party Android apps to send and receive shielded transactions easily, securely and privately.</description>
+  <url>https://github.com/zecrocks/zcash-android-wallet-sdk/</url>
+  <inceptionYear>2018</inceptionYear>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://github.com/zecrocks/zcash-android-wallet-sdk/blob/main/LICENSE</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>zecrocks</id>
+      <name>Zec.rocks</name>
+      <url>https://github.com/zecrocks/</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:git://github.com/zecrocks/zcash-android-wallet-sdk.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/zecrocks/zcash-android-wallet-sdk.git</developerConnection>
+    <url>https://github.com/zecrocks/zcash-android-wallet-sdk/</url>
+  </scm>
+</project>

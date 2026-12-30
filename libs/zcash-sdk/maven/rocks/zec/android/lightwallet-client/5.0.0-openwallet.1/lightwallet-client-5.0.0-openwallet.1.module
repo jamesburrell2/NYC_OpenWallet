@@ -26,11 +26,11 @@
         {
           "name": "lightwallet-client-5.0.0-openwallet.1.aar",
           "url": "lightwallet-client-5.0.0-openwallet.1.aar",
-          "size": 638623,
-          "sha512": "a52e7600fb1b8ae28fb1c320f3b04fcba871ffe8395f8def150c2bfab9c6e034978d0eb65ac4ba8d8381bf81175e8bd669f53d51521d6ab419b2108e1eb7dd6f",
-          "sha256": "3a4c76f01659314c1a6bf58e9a9327e376b390e2319430db03cff8d0e15bee90",
-          "sha1": "851cf25654a9cef16c998eeda76ff0a3214cd908",
-          "md5": "465a5980b3979846d4478d663e7e542b"
+          "size": 638629,
+          "sha512": "49c550b787407003c1d52077655f65cf2e0f3a2a03e4657de4b246f12fbbf7a28ff22b69aeb4f5054eb24b52db0dc0c4780449f4b0e4bce1c9dbd695769be8f0",
+          "sha256": "5d9aeca9d7292437b1d4b7d48a41e803d66de82c1f921a9f38a1660fd5684201",
+          "sha1": "917906ea1f7181c207d7ff154a6eb7a0a2f7e083",
+          "md5": "e7aea808f14e5c925a4a9bdc7d0c98cb"
         }
       ]
     },
@@ -118,11 +118,11 @@
         {
           "name": "lightwallet-client-5.0.0-openwallet.1.aar",
           "url": "lightwallet-client-5.0.0-openwallet.1.aar",
-          "size": 638623,
-          "sha512": "a52e7600fb1b8ae28fb1c320f3b04fcba871ffe8395f8def150c2bfab9c6e034978d0eb65ac4ba8d8381bf81175e8bd669f53d51521d6ab419b2108e1eb7dd6f",
-          "sha256": "3a4c76f01659314c1a6bf58e9a9327e376b390e2319430db03cff8d0e15bee90",
-          "sha1": "851cf25654a9cef16c998eeda76ff0a3214cd908",
-          "md5": "465a5980b3979846d4478d663e7e542b"
+          "size": 638629,
+          "sha512": "49c550b787407003c1d52077655f65cf2e0f3a2a03e4657de4b246f12fbbf7a28ff22b69aeb4f5054eb24b52db0dc0c4780449f4b0e4bce1c9dbd695769be8f0",
+          "sha256": "5d9aeca9d7292437b1d4b7d48a41e803d66de82c1f921a9f38a1660fd5684201",
+          "sha1": "917906ea1f7181c207d7ff154a6eb7a0a2f7e083",
+          "md5": "e7aea808f14e5c925a4a9bdc7d0c98cb"
         }
       ]
     },
@@ -138,11 +138,11 @@
         {
           "name": "lightwallet-client-5.0.0-openwallet.1-sources.jar",
           "url": "lightwallet-client-5.0.0-openwallet.1-sources.jar",
-          "size": 144316,
-          "sha512": "eacce3f927ec7ce3d7703b8d39c84b246d80307ed3fbea3ebeb1869ce7b7e2d48953cf5a0c205fe52df1c7a1d8dbf0bd8482d1a94315a75c6c8e79292d75bf8f",
-          "sha256": "88d66c447455ca189527476133f1ae35ebb8af3a1aa80b17a5555057fa4f42a7",
-          "sha1": "52c4a1aa53442f510bbd23bb7b82710513f5734a",
-          "md5": "c6969a42eff20b0ce13626b89b490c38"
+          "size": 144382,
+          "sha512": "7e5a674363a719e900c78aa8bef289dcea953747aacd8c86a4022782876d651786776c21a3309510e6f11fc130314990f061bd73d1f2b24ed8ca8527f2eaa28f",
+          "sha256": "f7180fc58e7e5553718b3d7df2bfaee242aed6bce1a6945e15784962679da8f6",
+          "sha1": "2c93e3e5955e4d8d6e2d2909eccbe9c49cbed666",
+          "md5": "5dd243afdd02a3f6683f0003a2a06988"
         }
       ]
     },

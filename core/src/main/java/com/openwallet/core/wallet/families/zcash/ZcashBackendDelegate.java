@@ -32,6 +32,7 @@ public interface ZcashBackendDelegate {
 
     /**
      * Returns the best receive address for this account:
+     *  - Transparent address (s1...) for Ycash
      *  - Unified Address (u1...) if SDK is initialized and Orchard is supported
      *  - Transparent t-address (t1...) otherwise
      * May return null if not yet initialized.
@@ -45,10 +46,18 @@ public interface ZcashBackendDelegate {
     String getTransparentAddress();
 
     /**
-     * Returns the Sapling shielded address (zs1...) for this account.
+     * Returns the Sapling shielded address (zs1... or ys1...) for this account.
      * May return null if not yet initialized.
      */
     @Nullable String getSaplingAddress();
+
+    /**
+     * The first account's unified full viewing key, or null if it isn't known yet or the coin has
+     * no standard format for it. It shows all payments, so never log it.
+     */
+    @Nullable default String getViewingKey() {
+        return null;
+    }
 
     // ---- Balance ------------------------------------------------------------
 
@@ -64,7 +73,10 @@ public interface ZcashBackendDelegate {
      */
     long getSpendableZatoshi();
 
-    /** Coins on transparent addresses. They must be shielded before they can be spent. */
+    /**
+     * Coins on transparent addresses that can be shielded. Zcash must be shielded before it can be
+     * spent; Ycash can also be spent as it is.
+     */
     long getTransparentZatoshi();
 
     // ---- Status -------------------------------------------------------------
@@ -87,6 +99,11 @@ public interface ZcashBackendDelegate {
     /** How many blocks are still to be scanned, or -1 if that isn't known. */
     default long getBlocksLeft() {
         return -1;
+    }
+
+    /** Whether the scan keeps failing without getting any further. It is still tried again. */
+    default boolean isScanFailing() {
+        return false;
     }
 
     /**
