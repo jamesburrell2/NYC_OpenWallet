@@ -562,6 +562,8 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
     private void updateSyncStatus() {
         if (syncStatus == null || pocket == null) return;
         CharSequence text = null;
+        boolean scanning = false;
+        boolean paused = false;
         if (pocket instanceof com.openwallet.core.wallet.TransactionWatcherWallet) {
             int height = ((com.openwallet.core.wallet.TransactionWatcherWallet) pocket)
                     .getLastBlockSeenHeight();
@@ -570,14 +572,30 @@ public class BalanceFragment extends WalletFragment implements LoaderCallbacks<L
                         java.text.NumberFormat.getIntegerInstance().format(height));
             }
         } else if (pocket instanceof com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) {
-            int tenths = ((com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) pocket)
-                    .getSyncProgressTenths();
-            if (tenths >= 0 && tenths < 1000) {
+            com.openwallet.core.wallet.families.zcash.ZcashSdkWallet zec =
+                    (com.openwallet.core.wallet.families.zcash.ZcashSdkWallet) pocket;
+            int tenths = zec.getSyncProgressTenths();
+            long left = zec.getBlocksLeft();
+            scanning = tenths >= 0 && tenths < 1000;
+            paused = zec.isPaused() && com.openwallet.wallet.util.ZecSeedCache.get() == null;
+            if (paused) {
+                text = getString(R.string.sync_paused_locked);
+            } else if (scanning && left > 0) {
+                text = getString(R.string.sync_syncing_blocks_left, tenths / 10f,
+                        java.text.NumberFormat.getIntegerInstance().format(left));
+            } else if (scanning) {
                 text = getString(R.string.sync_syncing_percent, tenths / 10f);
             } else if (tenths >= 1000) {
                 text = getString(R.string.sync_synced);
             }
         }
+        // The phone may stop the scan when the screen turns off, and a first scan takes hours
+        syncStatus.setKeepScreenOn(scanning);
+        syncStatus.setOnClickListener(!paused ? null : v -> {
+            if (getActivity() instanceof WalletActivity) {
+                ((WalletActivity) getActivity()).unlockForZcash();
+            }
+        });
         if (text != null) {
             syncStatus.setText(text);
             syncStatus.setVisibility(View.VISIBLE);

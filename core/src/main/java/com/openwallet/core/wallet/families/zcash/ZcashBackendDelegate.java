@@ -84,6 +84,11 @@ public interface ZcashBackendDelegate {
      */
     int getSyncProgressTenths();
 
+    /** How many blocks are still to be scanned, or -1 if that isn't known. */
+    default long getBlocksLeft() {
+        return -1;
+    }
+
     /**
      * Forgets what was scanned and scans again from {@code epochSeconds}. Coins received before
      * then won't be found until a scan starts earlier. Keys and funds aren't affected.

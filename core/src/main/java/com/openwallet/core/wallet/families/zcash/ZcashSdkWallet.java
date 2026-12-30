@@ -340,6 +340,16 @@ public class ZcashSdkWallet extends AbstractWallet<ZcashSdkTransaction, ZcashSdk
         return backend != null ? backend.getSyncProgressTenths() : -1;
     }
 
+    /** See {@link ZcashBackendDelegate#getBlocksLeft()}. */
+    public long getBlocksLeft() {
+        return backend != null ? backend.getBlocksLeft() : -1;
+    }
+
+    /** Whether the wallet waits for its seed, which an encrypted wallet has only after unlocking. */
+    public boolean isPaused() {
+        return backend == null;
+    }
+
     /** See {@link ZcashBackendDelegate#rescanFrom(long)}. */
     public void rescanFrom(long epochSeconds) {
         if (backend == null) throw new IllegalStateException("Zcash isn't running yet.");
