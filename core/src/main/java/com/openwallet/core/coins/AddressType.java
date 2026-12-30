@@ -8,5 +8,5 @@ public enum AddressType {
     LEGACY,        // P2PKH, Base58Check
     COMPATIBLE,    // P2SH-P2WPKH, Base58Check P2SH
     NATIVE_SEGWIT, // P2WPKH, bech32 witness version 0
-    TAPROOT        // P2TR, bech32m witness version 1 
+    TAPROOT        // P2TR, bech32m witness version 1
 }
