@@ -38,9 +38,7 @@ import com.openwallet.core.wallet.AbstractAddress;
 import com.openwallet.core.wallet.Wallet;
 import com.openwallet.core.wallet.WalletAccount;
 import com.openwallet.core.wallet.WalletPocketHD;
-import com.openwallet.core.wallet.families.bitcoin.BitAddress;
 
-import org.bitcoinj.core.ECKey;
 import org.bitcoinj.crypto.ChildNumber;
 import org.bitcoinj.crypto.DeterministicKey;
 import org.bitcoinj.crypto.HDUtils;
